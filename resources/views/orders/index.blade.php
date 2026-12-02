@@ -26,7 +26,7 @@
     </div>
     <a href="{{ route('orders.create') }}" class="rounded-lg bg-orange-600 hover:bg-orange-700 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        + Input Pesanan Baru
+        Input Pesanan Baru
     </a>
 </header>
 
@@ -189,8 +189,8 @@
                                 <a href="{{ route('orders.show', $o) }}" class="p-1 rounded text-stone-600 hover:text-stone-900 hover:bg-stone-100" title="Lihat Detail">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 </a>
-                                <a href="{{ route('orders.invoice', $o) }}" target="_blank" class="p-1 rounded text-orange-600 hover:text-orange-900 hover:bg-orange-50" title="Cetak Nota / Invoice">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                <a href="{{ route('orders.invoice', $o) }}" class="p-1 rounded text-orange-600 hover:text-orange-900 hover:bg-orange-50" title="Simpan PDF">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg>
                                 </a>
                                 <a href="{{ route('orders.edit', $o) }}" class="p-1 rounded text-blue-600 hover:text-blue-900 hover:bg-blue-50" title="Edit Pesanan">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

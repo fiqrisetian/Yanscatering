@@ -26,20 +26,22 @@ class Order extends Model
     ];
 
     protected $fillable = [
-        'order_number', 'customer_id', 'source', 'order_date', 'event_date',
-        'event_location', 'status', 'total_amount', 'notes',
+        'order_number', 'customer_id', 'source', 'order_date', 'event_date', 'event_end_date',
+        'event_location', 'event_schedule', 'participant_count', 'status', 'total_amount', 'notes',
     ];
 
     protected $casts = [
         'order_date' => 'date',
         'event_date' => 'date',
+        'event_end_date' => 'date',
+        'participant_count' => 'integer',
         'total_amount' => 'integer',
     ];
 
     protected static function booted(): void
     {
         static::creating(function (Order $order) {
-            $order->order_number ??= 'ORD-' . str_pad((string) ((static::max('id') ?? 0) + 1), 4, '0', STR_PAD_LEFT);
+            $order->order_number ??= 'ORD-'.str_pad((string) ((static::max('id') ?? 0) + 1), 4, '0', STR_PAD_LEFT);
         });
     }
 

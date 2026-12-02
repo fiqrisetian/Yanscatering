@@ -5,11 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Menu;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\Payment;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
@@ -21,11 +25,11 @@ class OrderController extends Controller
         if ($search = $request->string('q')->trim()->toString()) {
             $query->where(function ($q) use ($search) {
                 $q->where('order_number', 'like', "%{$search}%")
-                  ->orWhere('event_location', 'like', "%{$search}%")
-                  ->orWhereHas('customer', function ($cq) use ($search) {
-                      $cq->where('name', 'like', "%{$search}%")
-                         ->orWhere('phone', 'like', "%{$search}%");
-                  });
+                    ->orWhere('event_location', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($cq) use ($search) {
+                        $cq->where('name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -100,7 +104,9 @@ class OrderController extends Controller
     {
         $customers = Customer::orderBy('name')->get();
         $menus = Menu::where('is_active', true)->orderBy('category')->orderBy('name')->get();
-        $packages = Package::where('is_active', true)->orderBy('name')->get();
+        $packages = Package::where('is_active', true)
+            ->orderBy('name')
+            ->get();
 
         return view('orders.create', [
             'customers' => $customers,
@@ -113,7 +119,7 @@ class OrderController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $rules = [
             'customer_mode' => 'required|in:existing,new',
             'customer_id' => 'required_if:customer_mode,existing|nullable|exists:customers,id',
             'new_customer_name' => 'required_if:customer_mode,new|nullable|string|max:255',
@@ -121,96 +127,201 @@ class OrderController extends Controller
             'new_customer_type' => 'nullable|in:perorangan,instansi',
             'new_customer_address' => 'nullable|string',
 
-            'source' => 'required|in:' . implode(',', array_keys(Order::SOURCES)),
+            'source' => 'required|in:'.implode(',', array_keys(Order::SOURCES)),
             'order_date' => 'required|date',
             'event_date' => 'required|date',
+            'event_end_date' => 'nullable|date|after_or_equal:event_date',
             'event_location' => 'required|string|max:255',
+            'event_schedule' => 'nullable|string|max:2000',
+            'participant_count' => 'nullable|integer|min:1',
             'notes' => 'nullable|string',
 
             'items' => 'required|array|min:1',
+            'items.*' => 'required|array:type,id,price,qty,service_label,menu_options',
             'items.*.type' => 'required|in:menu,package',
             'items.*.id' => 'required|integer',
             'items.*.qty' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
+            'items.*.service_label' => 'nullable|string|max:100',
+            'items.*.menu_options' => 'nullable|array',
 
             // Pembayaran langsung (misal DP Tunai di tempat)
             'record_payment' => 'nullable|boolean',
             'payment_amount' => 'nullable|numeric|min:1',
-            'payment_method' => 'nullable|in:' . implode(',', array_keys(Payment::METHODS)),
-            'payment_notes' => 'nullable|string|max:255',
-        ]);
+            'payment_method' => 'nullable|in:'.implode(',', array_keys(Payment::METHODS)),
+            'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|extensions:jpg,jpeg,png,pdf|max:5120',
+        ];
 
-        $order = DB::transaction(function () use ($validated, $request) {
-            // Customer resolution
-            if ($validated['customer_mode'] === 'new') {
-                $customer = Customer::create([
-                    'name' => $validated['new_customer_name'],
-                    'phone' => $validated['new_customer_phone'],
-                    'type' => $validated['new_customer_type'] ?? 'perorangan',
-                    'address' => $validated['new_customer_address'],
-                ]);
-                $customerId = $customer->id;
-            } else {
-                $customerId = $validated['customer_id'];
-            }
+        $items = $request->input('items');
+        $packageIds = collect(is_array($items) ? $items : [])
+            ->filter(fn ($itemData) => is_array($itemData)
+                && ($itemData['type'] ?? null) === 'package'
+                && is_numeric($itemData['id'] ?? null))
+            ->pluck('id')
+            ->unique();
+        $packageOptions = Package::whereIn('id', $packageIds)
+            ->get()
+            ->keyBy('id');
 
-            // Create Order
-            $order = Order::create([
-                'customer_id' => $customerId,
-                'source' => $validated['source'],
-                'order_date' => $validated['order_date'],
-                'event_date' => $validated['event_date'],
-                'event_location' => $validated['event_location'],
-                'status' => 'baru',
-                'notes' => $validated['notes'] ?? null,
-                'total_amount' => 0,
-            ]);
+        foreach (is_array($items) ? $items : [] as $index => $itemData) {
+            if (is_array($itemData) && in_array($itemData['type'] ?? null, ['menu', 'package'], true)) {
+                $table = $itemData['type'] === 'menu' ? 'menus' : 'packages';
+                $rules["items.{$index}.id"][] = Rule::exists($table, 'id')->where('is_active', true);
 
-            // Create Items
-            $total = 0;
-            foreach ($validated['items'] as $itemData) {
-                $isMenu = $itemData['type'] === 'menu';
-                $name = $isMenu
-                    ? Menu::find($itemData['id'])?->name ?? 'Menu Satuan'
-                    : Package::find($itemData['id'])?->name ?? 'Paket Catering';
+                if ($itemData['type'] === 'menu') {
+                    $rules["items.{$index}.menu_options"] = 'prohibited';
+                } else {
+                    $availableMenuOptions = $packageOptions->get((int) ($itemData['id'] ?? 0))
+                        ?->menu_options ?? [];
 
-                $price = (int) $itemData['price'];
-                $qty = (int) $itemData['qty'];
-                $subtotal = $price * $qty;
-                $total += $subtotal;
-
-                $order->items()->create([
-                    'menu_id' => $isMenu ? $itemData['id'] : null,
-                    'package_id' => !$isMenu ? $itemData['id'] : null,
-                    'item_name' => $name,
-                    'unit_price' => $price,
-                    'quantity' => $qty,
-                    'subtotal' => $subtotal,
-                ]);
-            }
-
-            $order->update(['total_amount' => $total]);
-
-            // Handle immediate payment (DP / Tunai saat buat pesanan)
-            if ($request->boolean('record_payment') && !empty($validated['payment_amount'])) {
-                $paidAmount = (int) $validated['payment_amount'];
-                $type = $paidAmount >= $total ? 'pelunasan' : 'dp';
-
-                $order->payments()->create([
-                    'type' => $type,
-                    'amount' => $paidAmount,
-                    'paid_at' => $validated['order_date'],
-                    'method' => $validated['payment_method'] ?? 'tunai',
-                    'notes' => $validated['payment_notes'] ?: ($type === 'pelunasan' ? 'Pembayaran lunas di muka' : 'Uang muka (DP) pesanan'),
-                ]);
-
-                if ($order->status === 'baru') {
-                    $order->update(['status' => 'dikonfirmasi']);
+                    if ($availableMenuOptions !== []) {
+                        $rules["items.{$index}.menu_options"] = 'required|array|min:1';
+                        $rules["items.{$index}.menu_options.*"] = [
+                            'required',
+                            'string',
+                            'distinct',
+                            Rule::in($availableMenuOptions),
+                        ];
+                    } else {
+                        $rules["items.{$index}.menu_options"] = 'prohibited';
+                    }
                 }
             }
+        }
 
-            return $order;
-        });
+        $validated = $request->validate($rules, [
+            'items.*.id.exists' => 'Menu atau paket yang dipilih tidak tersedia atau sudah tidak aktif.',
+            'items.*.menu_options.required' => 'Pilih minimal satu menu yang tercantum pada paket ini.',
+            'items.*.menu_options.*.in' => 'Pilihan menu harus berasal dari isi paket yang dipilih.',
+            'items.*.menu_options.*.distinct' => 'Menu yang sama tidak dapat dipilih lebih dari satu kali.',
+        ]);
+
+        $paymentProofPath = null;
+        if ($request->boolean('record_payment') && ! empty($validated['payment_amount']) && $request->hasFile('payment_proof')) {
+            $paymentProofPath = $request->file('payment_proof')->store('payment-proofs', 'local');
+            if ($paymentProofPath === false) {
+                throw new \RuntimeException('Unable to store payment proof.');
+            }
+        }
+
+        $transactionCommitted = false;
+        try {
+            $order = DB::transaction(function () use ($validated, $request, $paymentProofPath) {
+                $menuIds = collect($validated['items'])
+                    ->where('type', 'menu')
+                    ->pluck('id')
+                    ->unique();
+                $packageIds = collect($validated['items'])
+                    ->where('type', 'package')
+                    ->pluck('id')
+                    ->unique();
+
+                $menus = Menu::whereIn('id', $menuIds)->where('is_active', true)->get()->keyBy('id');
+                $packages = Package::whereIn('id', $packageIds)
+                    ->where('is_active', true)
+                    ->get()
+                    ->keyBy('id');
+
+                // Customer resolution
+                if ($validated['customer_mode'] === 'new') {
+                    $customer = Customer::create([
+                        'name' => $validated['new_customer_name'],
+                        'phone' => $validated['new_customer_phone'],
+                        'type' => $validated['new_customer_type'] ?? 'perorangan',
+                        'address' => $validated['new_customer_address'],
+                    ]);
+                    $customerId = $customer->id;
+                } else {
+                    $customerId = $validated['customer_id'];
+                }
+
+                // Create Order
+                $order = Order::create([
+                    'customer_id' => $customerId,
+                    'source' => $validated['source'],
+                    'order_date' => $validated['order_date'],
+                    'event_date' => $validated['event_date'],
+                    'event_end_date' => $validated['event_end_date'] ?? null,
+                    'event_location' => $validated['event_location'],
+                    'event_schedule' => $validated['event_schedule'] ?? null,
+                    'participant_count' => $validated['participant_count'] ?? null,
+                    'status' => 'baru',
+                    'notes' => $validated['notes'] ?? null,
+                    'total_amount' => 0,
+                ]);
+
+                // Create Items
+                $total = 0;
+                foreach ($validated['items'] as $itemData) {
+                    $isMenu = $itemData['type'] === 'menu';
+                    $sellable = $isMenu
+                        ? $menus->get($itemData['id'])
+                        : $packages->get($itemData['id']);
+
+                    if (! $sellable) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Salah satu menu atau paket sudah tidak tersedia. Silakan muat ulang halaman.',
+                        ]);
+                    }
+
+                    $price = (int) $sellable->price;
+                    $qty = (int) $itemData['qty'];
+                    $subtotal = $price * $qty;
+                    $total += $subtotal;
+                    $selectedMenuNames = null;
+
+                    if (! $isMenu && ! empty($itemData['menu_options'])) {
+                        $selectedMenuNames = $itemData['menu_options'];
+                        foreach ($selectedMenuNames as $selectedMenuName) {
+                            if (! in_array($selectedMenuName, $sellable->menu_options, true)) {
+                                throw ValidationException::withMessages([
+                                    'items' => 'Salah satu menu pilihan sudah tidak tersedia pada paket ini. Silakan muat ulang halaman.',
+                                ]);
+                            }
+                        }
+                    }
+
+                    $order->items()->create([
+                        'menu_id' => $isMenu ? $itemData['id'] : null,
+                        'package_id' => ! $isMenu ? $itemData['id'] : null,
+                        'item_name' => $sellable->name,
+                        'item_description' => $isMenu ? $sellable->category : $sellable->description,
+                        'unit_price' => $price,
+                        'quantity' => $qty,
+                        'subtotal' => $subtotal,
+                        'service_label' => $itemData['service_label'] ?? null,
+                        'selected_menu_names' => $selectedMenuNames,
+                    ]);
+                }
+
+                $order->update(['total_amount' => $total]);
+
+                // Handle immediate payment (DP / Tunai saat buat pesanan)
+                if ($request->boolean('record_payment') && ! empty($validated['payment_amount'])) {
+                    $paidAmount = (int) $validated['payment_amount'];
+                    $type = $paidAmount >= $total ? 'pelunasan' : 'dp';
+
+                    $order->payments()->create([
+                        'type' => $type,
+                        'amount' => $paidAmount,
+                        'paid_at' => $validated['order_date'],
+                        'method' => $validated['payment_method'] ?? 'tunai',
+                        'proof_path' => $paymentProofPath,
+                    ]);
+
+                    if ($order->status === 'baru') {
+                        $order->update(['status' => 'dikonfirmasi']);
+                    }
+                }
+
+                return $order;
+            });
+            $transactionCommitted = true;
+        } finally {
+            if (! $transactionCommitted && $paymentProofPath !== null) {
+                Storage::disk('local')->delete($paymentProofPath);
+            }
+        }
 
         return redirect()->route('orders.show', $order)
             ->with('success', "Pesanan {$order->order_number} berhasil dibuat!");
@@ -245,11 +356,14 @@ class OrderController extends Controller
     {
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
-            'source' => 'required|in:' . implode(',', array_keys(Order::SOURCES)),
+            'source' => 'required|in:'.implode(',', array_keys(Order::SOURCES)),
             'order_date' => 'required|date',
             'event_date' => 'required|date',
+            'event_end_date' => 'nullable|date|after_or_equal:event_date',
             'event_location' => 'required|string|max:255',
-            'status' => 'required|in:' . implode(',', array_keys(Order::STATUSES)),
+            'event_schedule' => 'nullable|string|max:2000',
+            'participant_count' => 'nullable|integer|min:1',
+            'status' => 'required|in:'.implode(',', array_keys(Order::STATUSES)),
             'notes' => 'nullable|string',
         ]);
 
@@ -262,28 +376,43 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'status' => 'required|in:' . implode(',', array_keys(Order::STATUSES)),
+            'status' => 'required|in:'.implode(',', array_keys(Order::STATUSES)),
         ]);
 
         $order->update(['status' => $validated['status']]);
 
-        return back()->with('success', "Status pesanan diubah menjadi: " . Order::STATUSES[$validated['status']]);
+        return back()->with('success', 'Status pesanan diubah menjadi: '.Order::STATUSES[$validated['status']]);
     }
 
-    public function invoice(Order $order)
+    public function invoice(Order $order): Response
     {
         $order->load(['customer', 'items', 'payments']);
         $order->loadSum('payments', 'amount');
 
-        return view('orders.invoice', [
+        $logoPath = public_path('images/yans-catering-logo.jpg');
+        $logoContents = file_get_contents($logoPath);
+
+        if ($logoContents === false) {
+            throw new \RuntimeException("Unable to read invoice logo at {$logoPath}.");
+        }
+
+        return Pdf::loadView('orders.invoice', [
             'order' => $order,
-        ]);
+            'logoDataUri' => 'data:image/jpeg;base64,'.base64_encode($logoContents),
+        ])
+            ->setPaper('a4', 'portrait')
+            ->download("invoice-{$order->order_number}.pdf");
     }
 
     public function destroy(Order $order)
     {
         $orderNumber = $order->order_number;
+        $proofPaths = $order->payments()->whereNotNull('proof_path')->pluck('proof_path');
         $order->delete();
+
+        if ($proofPaths->isNotEmpty()) {
+            Storage::disk('local')->delete($proofPaths->all());
+        }
 
         return redirect()->route('orders.index')
             ->with('success', "Pesanan {$orderNumber} berhasil dihapus.");

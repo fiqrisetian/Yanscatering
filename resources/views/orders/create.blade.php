@@ -14,7 +14,7 @@
         </a>
     </div>
 
-    <form method="POST" action="{{ route('orders.store') }}" id="orderForm" class="space-y-6">
+    <form method="POST" action="{{ route('orders.store') }}" id="orderForm" enctype="multipart/form-data" class="space-y-6">
         @csrf
 
         {{-- 1. Data Pelanggan --}}
@@ -80,7 +80,7 @@
                 Informasi Acara & Sumber Pesanan
             </h2>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-stone-600 mb-1">Sumber Pesanan <span class="text-red-500">*</span></label>
                     <select name="source" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 font-medium">
@@ -102,6 +102,10 @@
                     <label class="block text-xs font-semibold text-stone-600 mb-1">Tanggal Acara / Pengiriman <span class="text-red-500">*</span></label>
                     <input type="date" name="event_date" value="{{ old('event_date', date('Y-m-d', strtotime('+3 days'))) }}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-600 mb-1">Tanggal Selesai Acara</label>
+                    <input type="date" name="event_end_date" value="{{ old('event_end_date') }}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                </div>
             </div>
 
             <div>
@@ -115,6 +119,17 @@
                     <button type="button" onclick="document.getElementById('eventLocation').value='Diantar ke Alamat Pemesan'" class="text-xs bg-stone-100 hover:bg-stone-200 text-stone-700 px-2 py-0.5 rounded">
                         Antar ke Alamat Pemesan
                     </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-stone-600 mb-1">Jumlah Peserta</label>
+                    <input type="number" name="participant_count" value="{{ old('participant_count') }}" min="1" placeholder="Contoh: 400" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-600 mb-1">Waktu dan Acara</label>
+                    <input type="text" name="event_schedule" value="{{ old('event_schedule') }}" placeholder="Contoh: Sabtu siang - Minggu pagi" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
                 </div>
             </div>
 
@@ -133,16 +148,19 @@
                 </h2>
                 <button type="button" id="addItemBtn" class="text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100 flex items-center gap-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    + Tambah Baris Menu
+                    + Tambah Menu / Paket
                 </button>
             </div>
+            <p class="text-xs text-stone-500">Tambahkan beberapa menu atau paket dalam satu pesanan menggunakan tombol di atas.</p>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-sm min-w-[650px]" id="itemsTable">
+                <table class="w-full text-sm min-w-[920px]" id="itemsTable">
                     <thead class="text-left text-xs font-semibold text-stone-500 border-b border-stone-200">
                         <tr>
-                            <th class="pb-2 w-36">Tipe Item</th>
+                            <th class="pb-2 w-28">Tipe Item</th>
                             <th class="pb-2">Pilihan Menu / Paket</th>
+                            <th class="pb-2 w-48">Pilihan Menu Paket</th>
+                            <th class="pb-2 w-28">Sesi / Waktu</th>
                             <th class="pb-2 w-32">Harga Satuan</th>
                             <th class="pb-2 w-24">Jumlah (Qty)</th>
                             <th class="pb-2 w-36 text-right">Subtotal</th>
@@ -169,6 +187,12 @@
                                 </select>
                                 <input type="hidden" name="items[0][type]" value="menu" class="hidden-item-type">
                                 <input type="hidden" name="items[0][id]" value="" class="hidden-item-id">
+                            </td>
+                            <td class="py-2.5 pr-2">
+                                <div class="package-menu-options hidden space-y-1"></div>
+                            </td>
+                            <td class="py-2.5 pr-2">
+                                <input type="text" name="items[0][service_label]" value="" placeholder="Makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs">
                             </td>
                             <td class="py-2.5 pr-2">
                                 <input type="number" name="items[0][price]" value="0" class="item-price w-full rounded-lg border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs text-stone-800" readonly>
@@ -229,8 +253,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-stone-700 mb-1">Catatan Pembayaran</label>
-                    <input type="text" name="payment_notes" value="Tanda jadi / DP di kasir offline" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Upload Bukti Pembayaran</label>
+                    <input type="file" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <span class="text-[11px] text-stone-400 mt-1 block">PDF, JPG, atau PNG (maks. 5 MB)</span>
                 </div>
             </div>
         </div>
@@ -316,6 +341,46 @@
         });
     }
 
+    function renderPackageMenuOptions(row, index) {
+        const container = row.querySelector('.package-menu-options');
+        const type = row.querySelector('.item-type-select').value;
+        const packageId = row.querySelector('.item-id-select').value;
+        container.replaceChildren();
+
+        if (type !== 'package') {
+            container.classList.add('hidden');
+            return;
+        }
+
+        container.classList.remove('hidden');
+        const selectedPackage = packages.find(item => String(item.id) === packageId);
+        if (!selectedPackage || selectedPackage.menu_options.length === 0) {
+            container.textContent = selectedPackage
+                ? 'Belum ada opsi menu untuk paket ini.'
+                : 'Pilih paket terlebih dahulu.';
+            container.classList.add('text-[11px]', 'text-stone-400');
+            return;
+        }
+
+        container.classList.remove('text-[11px]', 'text-stone-400');
+        selectedPackage.menu_options.forEach(menuOption => {
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-1.5 text-xs text-stone-700';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = `items[${index}][menu_options][]`;
+            checkbox.value = menuOption;
+            checkbox.className = 'rounded text-orange-600';
+
+            const name = document.createElement('span');
+            name.textContent = menuOption;
+
+            label.append(checkbox, name);
+            container.appendChild(label);
+        });
+    }
+
     function bindRowEvents(row, idx) {
         const typeSelect = row.querySelector('.item-type-select');
         const idSelect = row.querySelector('.item-id-select');
@@ -329,6 +394,7 @@
             const type = typeSelect.value;
             hiddenType.value = type;
             populateOptions(idSelect, type);
+            renderPackageMenuOptions(row, idx);
             priceInput.value = 0;
             calculateTotal();
         });
@@ -342,6 +408,7 @@
                 hiddenId.value = '';
                 priceInput.value = 0;
             }
+            renderPackageMenuOptions(row, idx);
             calculateTotal();
         });
 
@@ -379,6 +446,12 @@
                 </select>
                 <input type="hidden" name="items[${rowIndex}][type]" value="menu" class="hidden-item-type">
                 <input type="hidden" name="items[${rowIndex}][id]" value="" class="hidden-item-id">
+            </td>
+            <td class="py-2.5 pr-2">
+                <div class="package-menu-options hidden space-y-1"></div>
+            </td>
+            <td class="py-2.5 pr-2">
+                <input type="text" name="items[${rowIndex}][service_label]" value="" placeholder="Makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs">
             </td>
             <td class="py-2.5 pr-2">
                 <input type="number" name="items[${rowIndex}][price]" value="0" class="item-price w-full rounded-lg border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs text-stone-800" readonly>

@@ -4,6 +4,11 @@ use App\Models\User;
 
 return [
 
+    'admin_account' => [
+        'email' => env('ADMIN_EMAIL', 'admin@yanscateringgroup'),
+        'password' => env('ADMIN_PASSWORD'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults

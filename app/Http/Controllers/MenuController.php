@@ -15,14 +15,14 @@ class MenuController extends Controller
         $menuQuery = Menu::query();
         if ($searchMenu = $request->string('qm')->trim()->toString()) {
             $menuQuery->where('name', 'like', "%{$searchMenu}%")
-                      ->orWhere('category', 'like', "%{$searchMenu}%");
+                ->orWhere('category', 'like', "%{$searchMenu}%");
         }
         $menus = $menuQuery->orderBy('category')->orderBy('name')->get();
 
         $packageQuery = Package::query();
         if ($searchPkg = $request->string('qp')->trim()->toString()) {
             $packageQuery->where('name', 'like', "%{$searchPkg}%")
-                         ->orWhere('description', 'like', "%{$searchPkg}%");
+                ->orWhere('description', 'like', "%{$searchPkg}%");
         }
         $packages = $packageQuery->latest('id')->get();
 

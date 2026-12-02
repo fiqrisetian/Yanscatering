@@ -10,29 +10,46 @@ use App\Models\Payment;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 class CateringAppTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected User $user;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->seed(DatabaseSeeder::class);
-        $this->user = User::first();
-    }
-
     public function test_homepage_redirects_to_the_admin_dashboard(): void
     {
+        $user = User::factory()->create();
         $response = $this->get('/');
         $response->assertRedirect('/admin/dashboard');
         $this->followingRedirects()->get('/')->assertOk()->assertSee('Masuk Admin');
 
-        $dashboard = $this->actingAs($this->user)->get('/');
+        $dashboard = $this->actingAs($user)->get('/');
         $dashboard->assertRedirect('/admin/dashboard');
+    }
+
+    public function test_admin_can_log_in_with_username_style_email(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'admin@yanscateringgroup',
+            'password' => 'Test-only password 123!',
+        ]);
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Email / ID Admin')
+            ->assertSee('id="email" name="email" type="text"', false);
+
+        $response = $this->post('/login', [
+            'email' => 'admin@yanscateringgroup',
+            'password' => 'Test-only password 123!',
+        ]);
+
+        $response->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_public_inquiry_endpoint_is_no_longer_available(): void
@@ -40,9 +57,82 @@ class CateringAppTest extends TestCase
         $this->post('/inquiry', [])->assertNotFound();
     }
 
+    public function test_database_seeder_requires_admin_password_before_clearing_data(): void
+    {
+        $customer = $this->createCustomer();
+        config([
+            'auth.admin_account.email' => 'admin@yanscateringgroup',
+            'auth.admin_account.password' => null,
+        ]);
+
+        try {
+            $this->seed(DatabaseSeeder::class);
+            $this->fail('The seeder should require an admin password.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame(
+                'Set ADMIN_EMAIL and ADMIN_PASSWORD before running the database seeder.',
+                $exception->getMessage()
+            );
+        }
+
+        $this->assertModelExists($customer);
+    }
+
+    public function test_database_seeder_clears_catering_data_and_creates_only_the_admin(): void
+    {
+        $customer = $this->createCustomer();
+        $menu = $this->createMenu();
+        $package = Package::create([
+            'name' => 'Seed test package',
+            'description' => 'Seed test menu',
+            'price' => 50000,
+            'is_active' => true,
+        ]);
+        $order = $this->createOrder($customer);
+        $order->items()->create([
+            'menu_id' => $menu->id,
+            'item_name' => $menu->name,
+            'unit_price' => $menu->price,
+            'quantity' => 1,
+            'subtotal' => $menu->price,
+        ]);
+        $order->payments()->create([
+            'type' => 'dp',
+            'amount' => 10000,
+            'paid_at' => today()->toDateString(),
+            'method' => 'tunai',
+        ]);
+        User::factory()->create();
+
+        config([
+            'auth.admin_account.email' => 'admin@yanscateringgroup',
+            'auth.admin_account.password' => 'Seeder test password 456!',
+        ]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('customers', 0);
+        $this->assertDatabaseCount('menus', 0);
+        $this->assertDatabaseCount('packages', 0);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_items', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('users', [
+            'name' => 'Admin Yans Catering',
+            'email' => 'admin@yanscateringgroup',
+        ]);
+
+        $admin = User::where('email', 'admin@yanscateringgroup')->firstOrFail();
+        $this->assertTrue(Hash::check('Seeder test password 456!', $admin->password));
+    }
+
     public function test_dashboard_renders_successfully_with_offline_stats(): void
     {
-        $response = $this->actingAs($this->user)->get('/admin/dashboard');
+        $user = User::factory()->create();
+        $this->createOrder($this->createCustomer());
+
+        $response = $this->actingAs($user)->get('/admin/dashboard');
         $response->assertStatus(200);
         $response->assertSee('Mayoritas Pesanan Offline');
         $response->assertSee('Pesanan Terdekat');
@@ -50,18 +140,23 @@ class CateringAppTest extends TestCase
 
     public function test_orders_index_and_offline_filter(): void
     {
-        $response = $this->actingAs($this->user)->get('/admin/orders');
+        $user = User::factory()->create();
+        $this->createOrder($this->createCustomer());
+
+        $response = $this->actingAs($user)->get('/admin/orders');
         $response->assertStatus(200);
         $response->assertSee('Pesanan Catering');
 
-        $responseOffline = $this->actingAs($this->user)->get('/admin/orders?channel=offline');
+        $responseOffline = $this->actingAs($user)->get('/admin/orders?channel=offline');
         $responseOffline->assertStatus(200);
         $responseOffline->assertSee('Khusus Pesanan Offline');
     }
 
     public function test_can_create_offline_order_with_walk_in_customer_and_cash_dp(): void
     {
-        $menu = Menu::first();
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        Storage::fake('local');
 
         $payload = [
             'customer_mode' => 'new',
@@ -88,10 +183,10 @@ class CateringAppTest extends TestCase
             'record_payment' => 1,
             'payment_amount' => 500000,
             'payment_method' => 'tunai',
-            'payment_notes' => 'DP Tunai di kasir outlet',
+            'payment_proof' => UploadedFile::fake()->create('bukti-dp.pdf', 32, 'application/pdf'),
         ];
 
-        $response = $this->actingAs($this->user)->post('/admin/orders', $payload);
+        $response = $this->actingAs($user)->post('/admin/orders', $payload);
         $response->assertRedirect();
 
         $this->assertDatabaseHas('customers', [
@@ -108,68 +203,399 @@ class CateringAppTest extends TestCase
             'method' => 'tunai',
             'amount' => 500000,
         ]);
+
+        $payment = Payment::where('amount', 500000)->firstOrFail();
+        $this->assertNotNull($payment->proof_path);
+        Storage::disk('local')->assertExists($payment->proof_path);
+
+        $this->actingAs($user)
+            ->get(route('payments.proof', $payment))
+            ->assertOk()
+            ->assertDownload('bukti-pembayaran-'.$payment->id.'.pdf');
+
+        auth()->logout();
+        $this->get(route('payments.proof', $payment))->assertRedirect(route('login'));
+    }
+
+    public function test_order_can_include_multiple_menu_items_and_uses_catalog_prices(): void
+    {
+        $customer = $this->createCustomer();
+        $user = User::factory()->create();
+        $firstMenu = Menu::create([
+            'name' => 'Menu Makan Siang A',
+            'category' => 'Makan Siang',
+            'price' => 12000,
+            'is_active' => true,
+        ]);
+        $secondMenu = Menu::create([
+            'name' => 'Menu Makan Siang B',
+            'category' => 'Makan Siang',
+            'price' => 18000,
+            'is_active' => true,
+        ]);
+        $package = Package::create([
+            'name' => 'Paket Acara',
+            'description' => "Nasi putih\nAyam bakar madu\nAir mineral",
+            'price' => 500000,
+            'is_active' => true,
+        ]);
+
+        $form = $this->actingAs($user)->get('/admin/orders/create');
+        $form->assertOk()->assertSee('+ Tambah Menu / Paket');
+
+        $response = $this->actingAs($user)->post('/admin/orders', [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(7)->toDateString(),
+            'event_end_date' => now()->addDays(8)->toDateString(),
+            'event_location' => 'Kebun Pinus Lembang',
+            'event_schedule' => 'Sabtu siang - Minggu pagi',
+            'participant_count' => 40,
+            'items' => [
+                [
+                    'type' => 'menu',
+                    'id' => $firstMenu->id,
+                    'price' => 1,
+                    'qty' => 40,
+                    'service_label' => 'Makan siang',
+                ],
+                ['type' => 'menu', 'id' => $secondMenu->id, 'price' => 1, 'qty' => 40],
+                [
+                    'type' => 'package',
+                    'id' => $package->id,
+                    'price' => 1,
+                    'qty' => 1,
+                    'menu_options' => ['Ayam bakar madu', 'Air mineral'],
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $this->assertSame(3, $order->items()->count());
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'participant_count' => 40,
+            'event_schedule' => 'Sabtu siang - Minggu pagi',
+            'total_amount' => 1700000,
+        ]);
+        $this->assertSame(now()->addDays(8)->toDateString(), $order->event_end_date->toDateString());
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'item_name' => 'Menu Makan Siang A',
+            'unit_price' => 12000,
+            'quantity' => 40,
+            'subtotal' => 480000,
+            'service_label' => 'Makan siang',
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'item_name' => 'Paket Acara',
+            'unit_price' => 500000,
+            'item_description' => "Nasi putih\nAyam bakar madu\nAir mineral",
+        ]);
+        $packageItem = $order->items()->where('package_id', $package->id)->firstOrFail();
+        $this->assertSame(['Ayam bakar madu', 'Air mineral'], $packageItem->selected_menu_names);
+
+        $package->update(['description' => 'Deskripsi yang sudah berubah']);
+        $invoice = $this->actingAs($user)->get("/admin/orders/{$order->id}/invoice");
+        $invoice->assertOk()
+            ->assertDownload("invoice-{$order->order_number}.pdf")
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame(0, strpos($invoice->getContent(), '%PDF-'));
+
+        $invoiceView = $this->view('orders.invoice', [
+            'order' => $order->load(['customer', 'items', 'payments'])->loadSum('payments', 'amount'),
+            'logoDataUri' => 'data:image/jpeg;base64,',
+        ]);
+        $invoiceView
+            ->assertSee('INVOICE')
+            ->assertDontSee('PENAWARAN')
+            ->assertSee('40 peserta')
+            ->assertSee('Sabtu siang - Minggu pagi')
+            ->assertSee('Makan siang')
+            ->assertSee('Menu pilihan: Ayam bakar madu, Air mineral')
+            ->assertSee('Sesi Penyajian')
+            ->assertSee('Ayam bakar madu')
+            ->assertDontSee('Nasi putih')
+            ->assertSee("YAN'S-MANAGEMENT", false)
+            ->assertSee('Jl. Kolonel Masturi No. 20')
+            ->assertSee('Ringkasan Pembayaran')
+            ->assertSee('Sisa Tagihan');
+
+        $updateResponse = $this->actingAs($user)->put("/admin/orders/{$order->id}", [
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(7)->toDateString(),
+            'event_location' => 'Kebun Pinus Lembang',
+            'event_schedule' => 'Sabtu sore',
+            'participant_count' => 50,
+            'status' => 'dikonfirmasi',
+        ]);
+
+        $updateResponse->assertRedirect();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'event_schedule' => 'Sabtu sore',
+            'participant_count' => 50,
+        ]);
+    }
+
+    public function test_order_creation_rejects_an_item_id_that_does_not_exist(): void
+    {
+        $customer = $this->createCustomer();
+        $user = User::factory()->create();
+        $orderCount = Order::count();
+
+        $response = $this->actingAs($user)->post('/admin/orders', [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(7)->toDateString(),
+            'event_location' => 'Kebun Pinus Lembang',
+            'items' => [
+                ['type' => 'menu', 'id' => 999999, 'price' => 1000, 'qty' => 1],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors(['items.0.id']);
+        $this->assertSame(
+            'Menu atau paket yang dipilih tidak tersedia atau sudah tidak aktif.',
+            session('errors')->getBag('default')->first('items.0.id')
+        );
+        $this->assertSame($orderCount, Order::count());
     }
 
     public function test_order_detail_and_invoice(): void
     {
-        $order = Order::first();
+        $user = User::factory()->create();
+        $order = $this->createOrder($this->createCustomer());
 
-        $responseDetail = $this->actingAs($this->user)->get("/admin/orders/{$order->id}");
+        $responseDetail = $this->actingAs($user)->get("/admin/orders/{$order->id}");
         $responseDetail->assertStatus(200);
         $responseDetail->assertSee($order->order_number);
 
-        $responseInvoice = $this->actingAs($this->user)->get("/admin/orders/{$order->id}/invoice");
-        $responseInvoice->assertStatus(200);
-        $responseInvoice->assertSee('NOTA PESANAN');
-        $responseInvoice->assertSee($order->order_number);
+        $responseInvoice = $this->actingAs($user)->get("/admin/orders/{$order->id}/invoice");
+        $responseInvoice->assertOk()
+            ->assertDownload("invoice-{$order->order_number}.pdf")
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame(0, strpos($responseInvoice->getContent(), '%PDF-'));
     }
 
     public function test_customers_crud_views(): void
     {
-        $response = $this->actingAs($this->user)->get('/admin/customers');
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+
+        $response = $this->actingAs($user)->get('/admin/customers');
         $response->assertStatus(200);
         $response->assertSee('Data Pelanggan');
 
-        $customer = Customer::first();
-        $responseShow = $this->actingAs($this->user)->get("/admin/customers/{$customer->id}");
+        $responseShow = $this->actingAs($user)->get("/admin/customers/{$customer->id}");
         $responseShow->assertStatus(200);
         $responseShow->assertSee($customer->name);
     }
 
     public function test_menus_and_packages_view(): void
     {
-        $responseMenu = $this->actingAs($this->user)->get('/admin/menus?tab=menu');
+        $user = User::factory()->create();
+        $responseMenu = $this->actingAs($user)->get('/admin/menus?tab=menu');
         $responseMenu->assertStatus(200);
         $responseMenu->assertSee('Menu Satuan');
 
-        $responsePkg = $this->actingAs($this->user)->get('/admin/menus?tab=package');
+        $responsePkg = $this->actingAs($user)->get('/admin/menus?tab=package');
         $responsePkg->assertStatus(200);
         $responsePkg->assertSee('Paket Catering');
+
+        $this->actingAs($user)->post('/admin/packages', [
+            'name' => 'Paket Nasi Box A',
+            'description' => "1. Menu Uji\n2. Ayam Goreng",
+            'price' => 35000,
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $package = Package::where('name', 'Paket Nasi Box A')->firstOrFail();
+        $this->assertSame(['Menu Uji', 'Ayam Goreng'], $package->menu_options);
+        $this->actingAs($user)->get('/admin/menus?tab=package')
+            ->assertOk()
+            ->assertSee('Pilihan paket: Menu Uji, Ayam Goreng');
+    }
+
+    public function test_package_order_menu_selections_are_limited_to_package_options(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $package = Package::create([
+            'name' => 'Paket Nasi Box A',
+            'description' => "Ayam Goreng\nAyam Serundeng\nNasi\nSambal",
+            'price' => 35000,
+            'is_active' => true,
+        ]);
+        $payload = [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(7)->toDateString(),
+            'event_location' => 'Kantor Bandung',
+            'items' => [[
+                'type' => 'package',
+                'id' => $package->id,
+                'price' => $package->price,
+                'qty' => 20,
+                'menu_options' => ['Ayam Goreng', 'Telur Balado'],
+            ]],
+        ];
+
+        $this->actingAs($user)->get('/admin/orders/create')
+            ->assertOk()
+            ->assertSee('Ayam Goreng')
+            ->assertSee('Ayam Serundeng')
+            ->assertDontSee('Telur Balado');
+
+        $this->actingAs($user)->post('/admin/orders', $payload)
+            ->assertSessionHasErrors('items.0.menu_options.1');
+        $this->assertSame(
+            'Pilihan menu harus berasal dari isi paket yang dipilih.',
+            session('errors')->getBag('default')->first('items.0.menu_options.1')
+        );
+        $this->assertDatabaseCount('orders', 0);
+
+        $payload['items'][0]['menu_options'] = [];
+        $this->actingAs($user)->post('/admin/orders', $payload)
+            ->assertSessionHasErrors('items.0.menu_options');
+        $this->assertSame(
+            'Pilih minimal satu menu yang tercantum pada paket ini.',
+            session('errors')->getBag('default')->first('items.0.menu_options')
+        );
+        $this->assertDatabaseCount('orders', 0);
+
+        $payload['items'][0]['menu_options'] = ['Ayam Goreng', 'Ayam Serundeng'];
+        $this->actingAs($user)->post('/admin/orders', $payload)->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $packageItem = $order->items()->firstOrFail();
+        $this->assertSame(
+            ['Ayam Goreng', 'Ayam Serundeng'],
+            $packageItem->selected_menu_names
+        );
+
+        $this->actingAs($user)->get("/admin/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee('Menu pilihan: Ayam Goreng, Ayam Serundeng');
     }
 
     public function test_payments_index_and_receipt(): void
     {
-        $response = $this->actingAs($this->user)->get('/admin/payments');
+        $user = User::factory()->create();
+        Storage::fake('local');
+        $customer = $this->createCustomer();
+        $menu = $this->createMenu();
+        $order = $this->createOrder($customer);
+        $order->items()->create([
+            'menu_id' => $menu->id,
+            'item_name' => $menu->name,
+            'item_description' => $menu->category,
+            'unit_price' => $menu->price,
+            'quantity' => 1,
+            'subtotal' => $menu->price,
+        ]);
+        $payment = $order->payments()->create([
+            'type' => 'dp',
+            'amount' => 10000,
+            'paid_at' => today()->toDateString(),
+            'method' => 'tunai',
+            'notes' => 'Pembayaran uji',
+        ]);
+
+        $response = $this->actingAs($user)->get('/admin/payments');
         $response->assertStatus(200);
         $response->assertSee('Kas Tunai (Offline)');
 
-        $payment = Payment::first();
-        if ($payment) {
-            $responseReceipt = $this->actingAs($this->user)->get("/admin/payments/{$payment->id}/receipt");
-            $responseReceipt->assertStatus(200);
-            $responseReceipt->assertSee('TANDA TERIMA / KUITANSI');
-        }
+        $paymentCount = Payment::count();
+        $this->actingAs($user)->post('/admin/payments', [
+            'order_id' => $order->id,
+            'amount' => 5000,
+            'type' => 'tambahan',
+            'method' => 'transfer',
+            'paid_at' => today()->toDateString(),
+            'payment_proof' => UploadedFile::fake()->create('payload.php', 32, 'application/x-php'),
+        ])->assertSessionHasErrors('payment_proof');
+        $this->assertSame($paymentCount, Payment::count());
+        Storage::disk('local')->assertEmpty();
+
+        $this->actingAs($user)->post('/admin/payments', [
+            'order_id' => $order->id,
+            'amount' => 5000,
+            'type' => 'tambahan',
+            'method' => 'transfer',
+            'paid_at' => today()->toDateString(),
+            'payment_proof' => UploadedFile::fake()->create('bukti-transfer.pdf', 32, 'application/pdf'),
+        ])->assertRedirect();
+
+        $uploadedPayment = Payment::where('order_id', $order->id)->where('amount', 5000)->firstOrFail();
+        $this->assertNotNull($uploadedPayment->proof_path);
+        Storage::disk('local')->assertExists($uploadedPayment->proof_path);
+        $this->actingAs($user)
+            ->get(route('payments.proof', $uploadedPayment))
+            ->assertOk()
+            ->assertDownload('bukti-pembayaran-'.$uploadedPayment->id.'.pdf');
+
+        $responseReceipt = $this->actingAs($user)->get("/admin/payments/{$payment->id}/receipt");
+        $responseReceipt->assertOk()
+            ->assertDownload('kuitansi-KW-'.str_pad((string) $payment->id, 5, '0', STR_PAD_LEFT).'.pdf')
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame(0, strpos($responseReceipt->getContent(), '%PDF-'));
     }
 
     public function test_reports_and_csv_export(): void
     {
-        $response = $this->actingAs($this->user)->get('/admin/reports');
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->get('/admin/reports');
         $response->assertStatus(200);
         $response->assertSee('Laporan Penjualan');
         $response->assertSee('Pesanan Offline vs Online');
 
-        $responseExport = $this->actingAs($this->user)->get('/admin/reports/export');
+        $responseExport = $this->actingAs($user)->get('/admin/reports/export');
         $responseExport->assertStatus(200);
         $this->assertEquals('text/csv; charset=UTF-8', $responseExport->headers->get('content-type'));
+    }
+
+    private function createCustomer(): Customer
+    {
+        return Customer::create([
+            'name' => 'Pelanggan Uji',
+            'type' => 'perorangan',
+            'phone' => '081234567890',
+            'address' => 'Bandung',
+        ]);
+    }
+
+    private function createMenu(): Menu
+    {
+        return Menu::create([
+            'name' => 'Menu Uji',
+            'category' => 'Nasi Box',
+            'price' => 32000,
+            'is_active' => true,
+        ]);
+    }
+
+    private function createOrder(Customer $customer, array $attributes = []): Order
+    {
+        return Order::create(array_merge([
+            'customer_id' => $customer->id,
+            'source' => 'datang_langsung',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(3)->toDateString(),
+            'event_location' => 'Lokasi Acara Uji',
+            'status' => 'dikonfirmasi',
+            'total_amount' => 32000,
+        ], $attributes));
     }
 }

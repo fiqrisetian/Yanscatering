@@ -113,7 +113,7 @@
                     <th class="py-3 px-3">Pelanggan</th>
                     <th class="py-3 px-3">Tipe</th>
                     <th class="py-3 px-3">Metode</th>
-                    <th class="py-3 px-3">Catatan / Bukti</th>
+                    <th class="py-3 px-3">Bukti Pembayaran</th>
                     <th class="py-3 px-3 text-right">Nominal</th>
                     <th class="py-3 px-4 text-center">Aksi</th>
                 </tr>
@@ -143,15 +143,19 @@
                                 {{ $p->method_label }}
                             </span>
                         </td>
-                        <td class="py-3 px-3 text-xs text-stone-600 max-w-[200px] truncate" title="{{ $p->notes }}">
-                            {{ $p->notes ?? '-' }}
+                        <td class="py-3 px-3 text-xs text-stone-600">
+                            @if ($p->proof_path)
+                                <a href="{{ route('payments.proof', $p) }}" class="font-medium text-orange-700 hover:underline">Unduh Bukti</a>
+                            @else
+                                -
+                            @endif
                         </td>
                         <td class="py-3 px-3 text-right font-bold text-emerald-700 text-base">
                             + {{ $rp($p->amount) }}
                         </td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="flex items-center justify-center gap-2">
-                                <a href="{{ route('payments.receipt', $p) }}" target="_blank" class="p-1 rounded text-stone-600 hover:text-stone-900 hover:bg-stone-100" title="Cetak Kuitansi Pembayaran">
+                                <a href="{{ route('payments.receipt', $p) }}" class="p-1 rounded text-stone-600 hover:text-stone-900 hover:bg-stone-100" title="Unduh Kuitansi PDF">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                 </a>
                                 <form method="POST" action="{{ route('payments.destroy', $p) }}" onsubmit="return confirm('Hapus catatan pembayaran ini?')" class="inline">

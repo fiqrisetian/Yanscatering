@@ -6,40 +6,29 @@
     <title>Kuitansi Pembayaran #{{ $payment->id }} - {{ config('app.name', 'Yans Catering') }}</title>
     <style>
         @page { size: A5 landscape; margin: 1cm; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1c1917; background: #f5f5f4; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; }
-        .receipt-card { background: #fff; max-width: 650px; margin: 0 auto; padding: 30px; border-radius: 8px; border: 1px solid #e7e5e4; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed #ea580c; padding-bottom: 15px; margin-bottom: 20px; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #1c1917; margin: 0; padding: 0; font-size: 13px; line-height: 1.5; }
+        .receipt-card { background: #fff; width: 100%; margin: 0 auto; padding: 20px; }
+        .header { display: table; width: 100%; border-bottom: 2px dashed #ea580c; padding-bottom: 15px; margin-bottom: 20px; }
+        .header > div { display: table-cell; vertical-align: middle; }
         .brand-name { font-size: 20px; font-weight: 800; color: #ea580c; }
         .brand-sub { font-size: 11px; color: #78716c; }
         .title { text-align: right; }
         .title h1 { margin: 0; font-size: 16px; color: #1c1917; text-transform: uppercase; }
         .title .num { font-size: 12px; font-weight: 700; color: #78716c; margin-top: 2px; }
-        .row { display: flex; margin-bottom: 12px; }
-        .label { width: 170px; color: #78716c; font-size: 12px; }
-        .val { flex: 1; font-weight: 600; color: #1c1917; }
+        .row { display: table; width: 100%; margin-bottom: 12px; }
+        .label { display: table-cell; width: 170px; color: #78716c; font-size: 12px; vertical-align: top; }
+        .val { display: table-cell; font-weight: 600; color: #1c1917; vertical-align: top; }
         .amount-box { background: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px 18px; border-radius: 6px; display: inline-block; font-size: 20px; font-weight: 800; color: #15803d; margin: 15px 0; }
-        .signatures { display: flex; justify-content: space-between; margin-top: 30px; text-align: center; }
-        .sig-box { width: 180px; }
+        .signatures { display: table; width: 100%; margin-top: 30px; text-align: center; }
+        .sig-box { display: table-cell; width: 50%; }
         .sig-space { height: 60px; }
         .sig-line { border-top: 1px solid #78716c; font-size: 11px; font-weight: 600; padding-top: 4px; }
-        .no-print { max-width: 650px; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; }
-        .btn-print { background: #ea580c; color: #fff; border: none; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
-        @media print {
-            body { background: #fff; padding: 0; }
-            .receipt-card { border: none; box-shadow: none; padding: 0; }
-            .no-print { display: none; }
-        }
     </style>
 </head>
 <body>
     @php
         $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
     @endphp
-
-    <div class="no-print">
-        <a href="{{ route('orders.show', $payment->order) }}" style="color: #78716c; text-decoration: none; font-size: 12px;">&larr; Kembali ke Pesanan</a>
-        <button onclick="window.print()" class="btn-print">Cetak Kuitansi</button>
-    </div>
 
     <div class="receipt-card">
         <div class="header">

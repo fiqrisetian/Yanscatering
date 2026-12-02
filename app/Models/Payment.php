@@ -20,7 +20,8 @@ class Payment extends Model
         'debit' => 'Kartu Debit / EDC',
     ];
 
-    protected $fillable = ['order_id', 'type', 'amount', 'paid_at', 'method', 'notes'];
+    protected $fillable = ['order_id', 'type', 'amount', 'paid_at', 'method', 'notes', 'proof_path'];
+
     protected $casts = ['paid_at' => 'date', 'amount' => 'integer'];
 
     public function order(): BelongsTo

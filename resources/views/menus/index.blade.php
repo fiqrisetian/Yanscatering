@@ -127,6 +127,11 @@
                             <td class="py-3 px-4 font-bold text-stone-900">{{ $p->name }}</td>
                             <td class="py-3 px-3 text-xs text-stone-600 max-w-md leading-relaxed">
                                 {{ $p->description ?? '-' }}
+                                @if ($p->menu_options !== [])
+                                    <div class="mt-1 text-[11px] text-stone-500">
+                                        Pilihan paket: {{ implode(', ', $p->menu_options) }}
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3 px-3 text-right font-bold text-orange-700 whitespace-nowrap">{{ $rp($p->price) }}</td>
                             <td class="py-3 px-3 text-center">
@@ -203,8 +208,9 @@
                 <input type="text" name="name" required placeholder="Contoh: Prasmanan Paket Melati (100 Pax)" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Deskripsi Menu & Fasilitas</label>
-                <textarea name="description" rows="3" placeholder="Rincian makanan, fasilitas waiter, meja prasmanan, dsb" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Opsi Menu Paket (satu pilihan per baris)</label>
+                <textarea name="description" rows="5" placeholder="Ayam Goreng&#10;Ayam Rebus&#10;Nasi&#10;Sambal" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+                <p class="mt-1 text-[11px] text-stone-500">Setiap baris akan menjadi pilihan menu saat paket ini dipesan.</p>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Paket (Rp)</label>
@@ -271,8 +277,9 @@
                 <input type="text" name="name" id="editPkgName" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Deskripsi Menu & Fasilitas</label>
-                <textarea name="description" id="editPkgDesc" rows="3" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Opsi Menu Paket (satu pilihan per baris)</label>
+                <textarea name="description" id="editPkgDesc" rows="5" placeholder="Ayam Goreng&#10;Ayam Rebus&#10;Nasi&#10;Sambal" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+                <p class="mt-1 text-[11px] text-stone-500">Setiap baris akan menjadi pilihan menu saat paket ini dipesan.</p>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Paket (Rp)</label>

@@ -45,9 +45,9 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-        <a href="{{ route('orders.invoice', $order) }}" target="_blank" class="rounded-lg bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 px-3.5 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-            Cetak Nota / Invoice
+        <a href="{{ route('orders.invoice', $order) }}" class="rounded-lg bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 px-3.5 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 16v4h14v-4"/></svg>
+            Simpan PDF
         </a>
         <a href="{{ route('orders.edit', $order) }}" class="rounded-lg bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 px-3.5 py-2 text-sm font-semibold shadow-xs">
             Edit Data
@@ -88,6 +88,9 @@
                     <div class="text-xs text-stone-400">Tanggal Acara / Pengiriman:</div>
                     <div class="font-semibold text-stone-900 mt-0.5 text-base">
                         {{ $order->event_date->translatedFormat('l, d F Y') }}
+                        @if ($order->event_end_date)
+                            — {{ $order->event_end_date->translatedFormat('l, d F Y') }}
+                        @endif
                     </div>
                 </div>
                 <div>
@@ -133,6 +136,11 @@
                                     <div class="text-xs text-stone-400">
                                         {{ $item->package_id ? 'Paket Catering' : 'Menu Ala Carte' }}
                                     </div>
+                                    @if ($item->selected_menu_names)
+                                        <div class="mt-1 text-xs text-stone-600">
+                                            Menu pilihan: {{ implode(', ', $item->selected_menu_names) }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="py-3 text-right text-stone-700">{{ $rp($item->unit_price) }}</td>
                                 <td class="py-3 text-center font-semibold text-stone-900">{{ number_format($item->quantity) }}x</td>
@@ -165,7 +173,7 @@
                         <th class="pb-2">Tanggal</th>
                         <th class="pb-2">Tipe</th>
                         <th class="pb-2">Metode</th>
-                        <th class="pb-2">Catatan</th>
+                        <th class="pb-2">Bukti Pembayaran</th>
                         <th class="pb-2 text-right">Nominal</th>
                         <th class="pb-2 text-center">Aksi</th>
                     </tr>
@@ -180,11 +188,17 @@
                                     {{ $p->method_label }}
                                 </span>
                             </td>
-                            <td class="py-2.5 text-xs text-stone-500">{{ $p->notes ?? '-' }}</td>
+                            <td class="py-2.5 text-xs text-stone-500">
+                                @if ($p->proof_path)
+                                    <a href="{{ route('payments.proof', $p) }}" class="font-medium text-orange-700 hover:underline">Unduh Bukti</a>
+                                @else
+                                    -
+                                @endif
+                            </td>
                             <td class="py-2.5 text-right font-bold text-emerald-700">+ {{ $rp($p->amount) }}</td>
                             <td class="py-2.5 text-center">
                                 <div class="flex items-center justify-center gap-1">
-                                    <a href="{{ route('payments.receipt', $p) }}" target="_blank" class="p-1 rounded text-stone-600 hover:text-stone-900 hover:bg-stone-100" title="Cetak Kuitansi">
+                                    <a href="{{ route('payments.receipt', $p) }}" class="p-1 rounded text-stone-600 hover:text-stone-900 hover:bg-stone-100" title="Unduh Kuitansi PDF">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                                     </a>
                                 </div>
@@ -205,7 +219,7 @@
                         <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         Catat Pembayaran Baru (Kasir / Outlet)
                     </h3>
-                    <form method="POST" action="{{ route('payments.store') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <form method="POST" action="{{ route('payments.store') }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         @csrf
                         <input type="hidden" name="order_id" value="{{ $order->id }}">
 
@@ -238,7 +252,9 @@
                         </div>
 
                         <div class="sm:col-span-3">
-                            <input type="text" name="notes" placeholder="Catatan bukti (misal: Tunai di kasir / transfer bank BCA)" class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800">
+                            <label class="block text-[11px] font-semibold text-stone-600 mb-1">Upload Bukti Pembayaran</label>
+                            <input type="file" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf" class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800">
+                            <span class="text-[11px] text-stone-400">PDF, JPG, atau PNG (maks. 5 MB)</span>
                         </div>
 
                         <div class="sm:col-span-1 flex items-end">

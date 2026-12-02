@@ -16,8 +16,8 @@
         </div>
 
         <div>
-            <label for="email" class="block text-sm font-medium mb-1">Email</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
+            <label for="email" class="block text-sm font-medium mb-1">Email / ID Admin</label>
+            <input id="email" name="email" type="text" autocomplete="username" value="{{ old('email') }}" required autofocus
                    class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
             @error('email') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
         </div>

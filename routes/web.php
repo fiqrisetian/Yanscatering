@@ -22,6 +22,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin')->group(function () {
         // 1. Dashboard
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/monthly-export', [DashboardController::class, 'exportMonthlyCsv'])->name('dashboard.monthly-export');
 
         // 2. Pesanan (Orders)
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');

@@ -9,10 +9,11 @@ class OrderItem extends Model
 {
     protected $fillable = [
         'order_id', 'menu_id', 'package_id', 'item_name', 'item_description',
-        'unit_price', 'quantity', 'subtotal', 'service_label', 'selected_menu_names',
+        'unit_price', 'quantity', 'subtotal', 'service_label', 'service_date', 'service_time', 'selected_menu_names',
     ];
 
     protected $casts = [
+        'service_date' => 'date',
         'selected_menu_names' => 'array',
     ];
 

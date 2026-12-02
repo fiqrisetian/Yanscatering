@@ -18,15 +18,17 @@
         ['label' => 'Laporan', 'route' => 'reports.index', 'active' => 'reports*'],
     ];
 @endphp
-
 <div id="overlay" class="fixed inset-0 z-30 bg-black/40 hidden lg:hidden"></div>
 
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white border-r border-stone-200 flex flex-col p-4 shadow-sm lg:shadow-none">
     <div class="flex items-center gap-3 px-2 py-3 mb-4 border-b border-stone-100 pb-4">
-        <div class="w-10 h-10 rounded-xl bg-orange-600 text-white grid place-items-center font-bold text-lg shadow-sm">Y</div>
+    <img src="{{ asset('images/logo.webp') }}" 
+         alt="Logo" 
+         style="width: 80px; height: 80px;" 
+         class="rounded-full object-cover shrink-0">
         <div>
             <div class="font-bold text-stone-900 leading-tight">{{ config('app.name', 'Yans Catering') }}</div>
-            <div class="text-xs text-stone-500">Panel Manajemen Catering</div>
+            <div class="text-xs text-stone-500">Manajemen Catering Yans Catering</div>
         </div>
     </div>
 

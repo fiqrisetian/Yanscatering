@@ -7,7 +7,9 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
@@ -22,12 +24,10 @@ class DashboardController extends Controller
 
     public function index(Request $request)
     {
-        $period = $request->string('periode')->toString();
-        $period = array_key_exists($period, self::PERIODS) ? $period : 'bulan_ini';
+        $period = $this->selectedPeriod($request);
         [$start, $end, $prevStart, $prevEnd] = $this->range($period);
 
-        $between = fn ($q, Carbon $a, Carbon $b, string $col = 'order_date') =>
-            $q->whereBetween($col, [$a->toDateString(), $b->toDateString()]);
+        $between = fn ($q, Carbon $a, Carbon $b, string $col = 'order_date') => $q->whereBetween($col, [$a->toDateString(), $b->toDateString()]);
 
         // ---- Kartu ringkasan -------------------------------------------------
         $periodOrders = fn () => $between(Order::active(), $start, $end);
@@ -35,7 +35,9 @@ class DashboardController extends Controller
         $orderCount = $periodOrders()->count();
         $prevCount = $between(Order::active(), $prevStart, $prevEnd)->count();
         $orderValue = (int) $periodOrders()->sum('total_amount');
-        $received = (int) $between(Payment::query(), $start, $end, 'paid_at')->sum('amount');
+        $periodPayments = $between(Payment::query(), $start, $end, 'paid_at')->get(['paid_at', 'amount']);
+        $received = (int) $periodPayments->sum('amount');
+        $monthlyIncome = $this->monthlyIncomeSummary($periodPayments, $start, $end);
 
         // Piutang: sisa tagihan semua pesanan aktif yang belum lunas (tidak terbatas periode)
         $open = Order::active()->withSum('payments', 'amount')->get()
@@ -114,6 +116,7 @@ class DashboardController extends Controller
             'periods' => self::PERIODS,
             'period' => $period,
             'stats' => $stats,
+            'monthlyIncome' => $monthlyIncome,
             'chart' => $chart,
             'sources' => $sources,
             'upcoming' => $upcoming,
@@ -121,6 +124,53 @@ class DashboardController extends Controller
             'todo' => $todo,
             'recentPayments' => $recentPayments,
         ]);
+    }
+
+    public function exportMonthlyCsv(Request $request): StreamedResponse
+    {
+        $period = $this->selectedPeriod($request);
+        [$start, $end] = $this->range($period);
+
+        $payments = Payment::whereBetween('paid_at', [$start->toDateString(), $end->toDateString()])
+            ->get(['paid_at', 'amount']);
+        $monthlyIncome = $this->monthlyIncomeSummary($payments, $start, $end);
+        $filename = "laporan-pendapatan-bulanan-{$start->toDateString()}-sd-{$end->toDateString()}.csv";
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        $callback = function () use ($monthlyIncome) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['Bulan', 'Jumlah Transaksi', 'Total Uang Diterima (Rp)'], ';', '"', '\\');
+
+            foreach ($monthlyIncome as $month) {
+                fputcsv($handle, [
+                    $month['month_key'],
+                    $month['transaction_count'],
+                    $month['total_amount'],
+                ], ';', '"', '\\');
+            }
+
+            fputcsv($handle, [
+                'TOTAL PERIODE',
+                array_sum(array_column($monthlyIncome, 'transaction_count')),
+                array_sum(array_column($monthlyIncome, 'total_amount')),
+            ], ';', '"', '\\');
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    private function selectedPeriod(Request $request): string
+    {
+        $period = $request->string('periode')->toString();
+
+        return array_key_exists($period, self::PERIODS) ? $period : 'bulan_ini';
     }
 
     /** @return array{Carbon, Carbon, Carbon, Carbon} [mulai, selesai, mulai pembanding, selesai pembanding] */
@@ -146,5 +196,37 @@ class DashboardController extends Controller
                 $n->copy()->subMonthNoOverflow()->startOfMonth(), $n->copy()->subMonthNoOverflow()->endOfMonth(),
             ],
         };
+    }
+
+    /**
+     * @return list<array{month_key: string, month_label: string, transaction_count: int, total_amount: int}>
+     */
+    private function monthlyIncomeSummary(Collection $payments, Carbon $start, Carbon $end): array
+    {
+        /** @var array<string, array{month_key: string, month_label: string, transaction_count: int, total_amount: int}> $summary */
+        $summary = [];
+        $month = $start->copy()->startOfMonth();
+        $lastMonth = $end->copy()->startOfMonth();
+
+        while ($month->lessThanOrEqualTo($lastMonth)) {
+            $monthKey = $month->format('Y-m');
+            $summary[$monthKey] = [
+                'month_key' => $monthKey,
+                'month_label' => $month->translatedFormat('F Y'),
+                'transaction_count' => 0,
+                'total_amount' => 0,
+            ];
+            $month->addMonth();
+        }
+
+        foreach ($payments as $payment) {
+            $monthKey = $payment->paid_at->format('Y-m');
+            if (isset($summary[$monthKey])) {
+                $summary[$monthKey]['transaction_count']++;
+                $summary[$monthKey]['total_amount'] += $payment->amount;
+            }
+        }
+
+        return array_values($summary);
     }
 }

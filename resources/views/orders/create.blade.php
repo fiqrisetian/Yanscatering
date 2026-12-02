@@ -141,83 +141,98 @@
 
         {{-- 3. Pilih Menu & Paket Catering --}}
         <div class="rounded-xl bg-white border border-stone-200 p-5 shadow-xs space-y-4">
-            <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div class="flex flex-col gap-3 border-b border-stone-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 class="font-bold text-stone-900 flex items-center gap-2">
                     <span class="w-6 h-6 rounded-full bg-orange-100 text-orange-700 text-xs font-bold grid place-items-center">3</span>
                     Rincian Item Menu / Paket Catering
                 </h2>
                 <button type="button" id="addItemBtn" class="text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100 flex items-center gap-1">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    + Tambah Menu / Paket
+                    Tambah Item Menu / Paket
                 </button>
             </div>
-            <p class="text-xs text-stone-500">Tambahkan beberapa menu atau paket dalam satu pesanan menggunakan tombol di atas.</p>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm min-w-[920px]" id="itemsTable">
-                    <thead class="text-left text-xs font-semibold text-stone-500 border-b border-stone-200">
-                        <tr>
-                            <th class="pb-2 w-28">Tipe Item</th>
-                            <th class="pb-2">Pilihan Menu / Paket</th>
-                            <th class="pb-2 w-48">Pilihan Menu Paket</th>
-                            <th class="pb-2 w-28">Sesi / Waktu</th>
-                            <th class="pb-2 w-32">Harga Satuan</th>
-                            <th class="pb-2 w-24">Jumlah (Qty)</th>
-                            <th class="pb-2 w-36 text-right">Subtotal</th>
-                            <th class="pb-2 w-10"></th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-stone-100" id="itemsBody">
-                        {{-- Baris pertama default --}}
-                        <tr class="item-row">
-                            <td class="py-2.5 pr-2">
-                                <select class="item-type-select w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800">
-                                    <option value="menu">Menu Ala Carte</option>
-                                    <option value="package">Paket Catering</option>
-                                </select>
-                            </td>
-                            <td class="py-2.5 pr-2">
-                                <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800" required>
-                                    <option value="">-- Pilih Menu --</option>
-                                    @foreach ($menus as $m)
-                                        <option value="{{ $m->id }}" data-price="{{ $m->price }}" data-type="menu">
-                                            {{ $m->name }} (Rp {{ number_format($m->price, 0, ',', '.') }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <input type="hidden" name="items[0][type]" value="menu" class="hidden-item-type">
-                                <input type="hidden" name="items[0][id]" value="" class="hidden-item-id">
-                            </td>
-                            <td class="py-2.5 pr-2">
-                                <div class="package-menu-options hidden space-y-1"></div>
-                            </td>
-                            <td class="py-2.5 pr-2">
-                                <input type="text" name="items[0][service_label]" value="" placeholder="Makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs">
-                            </td>
-                            <td class="py-2.5 pr-2">
-                                <input type="number" name="items[0][price]" value="0" class="item-price w-full rounded-lg border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs text-stone-800" readonly>
-                            </td>
-                            <td class="py-2.5 pr-2">
-                                <input type="number" name="items[0][qty]" value="1" min="1" class="item-qty w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800" required>
-                            </td>
-                            <td class="py-2.5 pr-2 text-right font-semibold text-stone-900 item-subtotal">
-                                Rp 0
-                            </td>
-                            <td class="py-2.5 text-center">
-                                <button type="button" class="remove-item-btn text-red-500 hover:text-red-700 p-1">&times;</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900">
+                <p class="font-semibold">Satu item untuk satu menu/paket, tanggal, dan jam sajian.</p>
+                <p class="mt-1">Contoh: tanggal yang sama pukul 07.00 dan 15.00 dibuat sebagai dua item dengan tanggal sama dan jam berbeda. Jumlah dan harga setiap item dihitung sendiri.</p>
             </div>
 
-            {{-- Total Akhir --}}
-            <div class="flex justify-end pt-3 border-t border-stone-100">
-                <div class="w-72 bg-stone-50 rounded-xl p-4 border border-stone-200 space-y-2">
-                    <div class="flex justify-between items-center text-sm font-semibold text-stone-600">
-                        <span>Total Tagihan:</span>
-                        <span class="text-xl font-bold text-stone-900" id="grandTotalDisplay">Rp 0</span>
+            <div id="itemsBody" class="space-y-4">
+                <article class="item-row rounded-xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5">
+                    <div class="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="item-number rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">Item 1</span>
+                            <span class="text-xs text-stone-500">Menu dan jadwal sajian</span>
+                        </div>
+                        <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
+                            Hapus
+                        </button>
                     </div>
+
+                    <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-stone-600">Jenis item</label>
+                            <select class="item-type-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                                <option value="menu">Menu satuan</option>
+                                <option value="package">Paket catering</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-stone-600">Pilih menu / paket</label>
+                            <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                                <option value="">-- Pilih menu --</option>
+                                @foreach ($menus as $m)
+                                    <option value="{{ $m->id }}" data-price="{{ $m->price }}" data-type="menu">
+                                        {{ $m->name }} (Rp {{ number_format($m->price, 0, ',', '.') }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            <input type="hidden" name="items[0][type]" value="menu" class="hidden-item-type">
+                            <input type="hidden" name="items[0][id]" value="" class="hidden-item-id">
+                        </div>
+                        <div class="package-menu-options hidden grid grid-cols-1 gap-2 rounded-lg border border-orange-200 bg-orange-50/60 p-3 sm:grid-cols-2 md:col-span-2"></div>
+                    </div>
+
+                    <div class="mt-5 border-t border-stone-200 pt-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-stone-600">Jadwal sajian</h3>
+                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold text-stone-600">Tanggal</label>
+                                <input type="date" name="items[0][service_date]" value="{{ old('items.0.service_date', old('event_date', date('Y-m-d', strtotime('+3 days')))) }}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold text-stone-600">Jam sajian</label>
+                                <input type="time" name="items[0][service_time]" value="" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold text-stone-600">Nama sesi (opsional)</label>
+                                <input type="text" name="items[0][service_label]" value="" placeholder="Contoh: Sarapan / makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold text-stone-600">Jumlah porsi</label>
+                                <input type="number" name="items[0][qty]" value="1" min="1" class="item-qty w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-1 gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold text-stone-600">Harga satuan</label>
+                            <input type="number" name="items[0][price]" value="0" class="item-price w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700" readonly>
+                            <p class="mt-1 text-[11px] text-stone-400">Harga diambil otomatis dari menu atau paket.</p>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg border border-orange-100 bg-orange-50 px-4 py-3">
+                            <span class="text-xs font-semibold text-stone-600">Subtotal item</span>
+                            <span class="item-subtotal text-base font-bold text-orange-800">Rp 0</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <div class="flex justify-end border-t border-stone-100 pt-4">
+                <div class="flex w-full items-center justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 sm:w-80">
+                    <span class="text-sm font-semibold text-stone-600">Total tagihan</span>
+                    <span class="text-xl font-bold text-stone-900" id="grandTotalDisplay">Rp 0</span>
                 </div>
             </div>
         </div>
@@ -354,24 +369,30 @@
 
         container.classList.remove('hidden');
         const selectedPackage = packages.find(item => String(item.id) === packageId);
+        const heading = document.createElement('p');
+        heading.className = 'text-xs font-semibold text-stone-700 sm:col-span-2';
+        heading.textContent = 'Pilih menu yang tersedia di paket ini:';
+        container.appendChild(heading);
+
         if (!selectedPackage || selectedPackage.menu_options.length === 0) {
-            container.textContent = selectedPackage
+            const message = document.createElement('p');
+            message.className = 'text-xs text-stone-500 sm:col-span-2';
+            message.textContent = selectedPackage
                 ? 'Belum ada opsi menu untuk paket ini.'
                 : 'Pilih paket terlebih dahulu.';
-            container.classList.add('text-[11px]', 'text-stone-400');
+            container.appendChild(message);
             return;
         }
 
-        container.classList.remove('text-[11px]', 'text-stone-400');
         selectedPackage.menu_options.forEach(menuOption => {
             const label = document.createElement('label');
-            label.className = 'flex items-center gap-1.5 text-xs text-stone-700';
+            label.className = 'flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700';
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.name = `items[${index}][menu_options][]`;
             checkbox.value = menuOption;
-            checkbox.className = 'rounded text-orange-600';
+            checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
 
             const name = document.createElement('span');
             name.textContent = menuOption;
@@ -417,6 +438,7 @@
         removeBtn.addEventListener('click', () => {
             if (document.querySelectorAll('.item-row').length > 1) {
                 row.remove();
+                updateItemNumbers();
                 calculateTotal();
             } else {
                 alert('Minimal harus ada 1 item pesanan.');
@@ -428,47 +450,83 @@
     const firstRow = itemsBody.querySelector('.item-row');
     bindRowEvents(firstRow, 0);
 
-    // Add item row
+    function updateItemNumbers() {
+        itemsBody.querySelectorAll('.item-number').forEach((element, index) => {
+            element.textContent = `Item ${index + 1}`;
+        });
+    }
+
     addItemBtn.addEventListener('click', () => {
         rowIndex++;
-        const newRow = document.createElement('tr');
-        newRow.className = 'item-row';
+        const newRow = document.createElement('article');
+        newRow.className = 'item-row rounded-xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5';
+        const eventDate = document.querySelector('[name="event_date"]').value;
         newRow.innerHTML = `
-            <td class="py-2.5 pr-2">
-                <select class="item-type-select w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800">
-                    <option value="menu">Menu Ala Carte</option>
-                    <option value="package">Paket Catering</option>
-                </select>
-            </td>
-            <td class="py-2.5 pr-2">
-                <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800" required>
-                    <option value="">-- Pilih Menu --</option>
-                </select>
-                <input type="hidden" name="items[${rowIndex}][type]" value="menu" class="hidden-item-type">
-                <input type="hidden" name="items[${rowIndex}][id]" value="" class="hidden-item-id">
-            </td>
-            <td class="py-2.5 pr-2">
-                <div class="package-menu-options hidden space-y-1"></div>
-            </td>
-            <td class="py-2.5 pr-2">
-                <input type="text" name="items[${rowIndex}][service_label]" value="" placeholder="Makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs">
-            </td>
-            <td class="py-2.5 pr-2">
-                <input type="number" name="items[${rowIndex}][price]" value="0" class="item-price w-full rounded-lg border border-stone-300 bg-stone-50 px-2 py-1.5 text-xs text-stone-800" readonly>
-            </td>
-            <td class="py-2.5 pr-2">
-                <input type="number" name="items[${rowIndex}][qty]" value="1" min="1" class="item-qty w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-800" required>
-            </td>
-            <td class="py-2.5 pr-2 text-right font-semibold text-stone-900 item-subtotal">
-                Rp 0
-            </td>
-            <td class="py-2.5 text-center">
-                <button type="button" class="remove-item-btn text-red-500 hover:text-red-700 p-1">&times;</button>
-            </td>
+            <div class="flex items-start justify-between gap-3 border-b border-stone-200 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="item-number rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">Item ${rowIndex + 1}</span>
+                    <span class="text-xs text-stone-500">Menu dan jadwal sajian</span>
+                </div>
+                <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
+                    Hapus
+                </button>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Jenis item</label>
+                    <select class="item-type-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                        <option value="menu">Menu satuan</option>
+                        <option value="package">Paket catering</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Pilih menu / paket</label>
+                    <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                        <option value="">-- Pilih menu --</option>
+                    </select>
+                    <input type="hidden" name="items[${rowIndex}][type]" value="menu" class="hidden-item-type">
+                    <input type="hidden" name="items[${rowIndex}][id]" value="" class="hidden-item-id">
+                </div>
+                <div class="package-menu-options hidden grid grid-cols-1 gap-2 rounded-lg border border-orange-200 bg-orange-50/60 p-3 sm:grid-cols-2 md:col-span-2"></div>
+            </div>
+            <div class="mt-5 border-t border-stone-200 pt-4">
+                <h3 class="text-xs font-bold uppercase tracking-wide text-stone-600">Jadwal sajian</h3>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-600">Tanggal</label>
+                        <input type="date" name="items[${rowIndex}][service_date]" value="${eventDate}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-600">Jam sajian</label>
+                        <input type="time" name="items[${rowIndex}][service_time]" value="" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-600">Nama sesi (opsional)</label>
+                        <input type="text" name="items[${rowIndex}][service_label]" value="" placeholder="Contoh: Sarapan / makan siang" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-600">Jumlah porsi</label>
+                        <input type="number" name="items[${rowIndex}][qty]" value="1" min="1" class="item-qty w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Harga satuan</label>
+                    <input type="number" name="items[${rowIndex}][price]" value="0" class="item-price w-full rounded-lg border border-stone-200 bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700" readonly>
+                    <p class="mt-1 text-[11px] text-stone-400">Harga diambil otomatis dari menu atau paket.</p>
+                </div>
+                <div class="flex items-center justify-between rounded-lg border border-orange-100 bg-orange-50 px-4 py-3">
+                    <span class="text-xs font-semibold text-stone-600">Subtotal item</span>
+                    <span class="item-subtotal text-base font-bold text-orange-800">Rp 0</span>
+                </div>
+            </div>
         `;
         itemsBody.appendChild(newRow);
         populateOptions(newRow.querySelector('.item-id-select'), 'menu');
         bindRowEvents(newRow, rowIndex);
+        updateItemNumbers();
     });
 
     // Quick DP buttons

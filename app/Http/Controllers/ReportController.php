@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Payment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
@@ -35,7 +33,7 @@ class ReportController extends Controller
 
         // Offline vs Online Analysis
         $offlineOrders = $ordersInRange->filter(fn (Order $o) => $o->isOffline());
-        $onlineOrders = $ordersInRange->filter(fn (Order $o) => !$o->isOffline());
+        $onlineOrders = $ordersInRange->filter(fn (Order $o) => ! $o->isOffline());
 
         $offlineCount = $offlineOrders->count();
         $offlineValue = (int) $offlineOrders->sum('total_amount');
@@ -117,8 +115,8 @@ class ReportController extends Controller
         $callback = function () use ($orders) {
             $handle = fopen('php://output', 'w');
             // UTF-8 BOM
-            fputs($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['No Pesanan', 'Pelanggan', 'Tipe Pelanggan', 'Kanal (Offline/Online)', 'Sumber', 'Tgl Pesan', 'Tgl Acara', 'Lokasi', 'Total Tagihan', 'Uang Diterima', 'Sisa Piutang', 'Status Pembayaran', 'Status Pesanan']);
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['No Pesanan', 'Pelanggan', 'Tipe Pelanggan', 'Kanal (Offline/Online)', 'Sumber', 'Tgl Pesan', 'Tgl Acara', 'Lokasi', 'Total Tagihan', 'Uang Diterima', 'Sisa Piutang', 'Status Pembayaran', 'Status Pesanan'], ';', '"', '\\');
 
             foreach ($orders as $o) {
                 fputcsv($handle, [
@@ -135,7 +133,7 @@ class ReportController extends Controller
                     $o->remaining_amount,
                     $o->payment_status,
                     Order::STATUSES[$o->status] ?? $o->status,
-                ]);
+                ], ';', '"', '\\');
             }
 
             fclose($handle);

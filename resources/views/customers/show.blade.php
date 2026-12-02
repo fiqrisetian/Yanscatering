@@ -43,7 +43,7 @@
             Edit Data Pelanggan
         </button>
         <a href="{{ route('orders.create') }}" class="rounded-lg bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 text-sm font-semibold shadow-xs">
-            + Buat Pesanan Baru
+            Buat Pesanan Baru
         </a>
     </div>
 </header>

@@ -9,8 +9,8 @@
             <h1 class="text-2xl font-bold text-stone-900">Edit Pesanan: {{ $order->order_number }}</h1>
             <p class="text-sm text-stone-500">Ubah data tanggal, pelanggan, lokasi, atau status pesanan</p>
         </div>
-        <a href="{{ route('orders.show', $order) }}" class="text-sm text-stone-600 hover:text-stone-900 flex items-center gap-1">
-            &larr; Kembali ke detail
+        <a href="{{ route('orders.index') }}" class="text-sm text-stone-600 hover:text-stone-900 flex items-center gap-1">
+            &larr; Kembali ke daftar pesanan
         </a>
     </div>
 
@@ -89,7 +89,7 @@
         </div>
 
         <div class="flex items-center justify-end gap-3">
-            <a href="{{ route('orders.show', $order) }}" class="px-5 py-2.5 rounded-lg border border-stone-300 bg-white text-stone-700 text-sm font-medium hover:bg-stone-50">
+            <a href="{{ route('orders.index') }}" class="px-5 py-2.5 rounded-lg border border-stone-300 bg-white text-stone-700 text-sm font-medium hover:bg-stone-50">
                 Batal
             </a>
             <button type="submit" class="px-6 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-xs">

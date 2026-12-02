@@ -137,12 +137,14 @@ class OrderController extends Controller
             'notes' => 'nullable|string',
 
             'items' => 'required|array|min:1',
-            'items.*' => 'required|array:type,id,price,qty,service_label,menu_options',
+            'items.*' => 'required|array:type,id,price,qty,service_label,service_date,service_time,menu_options',
             'items.*.type' => 'required|in:menu,package',
             'items.*.id' => 'required|integer',
             'items.*.qty' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
             'items.*.service_label' => 'nullable|string|max:100',
+            'items.*.service_date' => 'nullable|date',
+            'items.*.service_time' => 'nullable|date_format:H:i',
             'items.*.menu_options' => 'nullable|array',
 
             // Pembayaran langsung (misal DP Tunai di tempat)
@@ -290,6 +292,8 @@ class OrderController extends Controller
                         'quantity' => $qty,
                         'subtotal' => $subtotal,
                         'service_label' => $itemData['service_label'] ?? null,
+                        'service_date' => ($itemData['service_date'] ?? null) ?: $validated['event_date'],
+                        'service_time' => $itemData['service_time'] ?? null,
                         'selected_menu_names' => $selectedMenuNames,
                     ]);
                 }
@@ -369,7 +373,7 @@ class OrderController extends Controller
 
         $order->update($validated);
 
-        return redirect()->route('orders.show', $order)
+        return redirect()->route('orders.index')
             ->with('success', "Pesanan {$order->order_number} berhasil diperbarui.");
     }
 
@@ -381,7 +385,8 @@ class OrderController extends Controller
 
         $order->update(['status' => $validated['status']]);
 
-        return back()->with('success', 'Status pesanan diubah menjadi: '.Order::STATUSES[$validated['status']]);
+        return redirect()->route('orders.index')
+            ->with('success', 'Status pesanan diubah menjadi: '.Order::STATUSES[$validated['status']]);
     }
 
     public function invoice(Order $order): Response

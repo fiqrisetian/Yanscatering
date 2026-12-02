@@ -43,6 +43,8 @@
         .menu-entry { margin: 0 0 12px; page-break-inside: avoid; }
         .menu-entry h3 { margin: 0 0 3px; color: #292524; font-size: 12px; }
         .menu-entry p { margin: 0; color: #57534e; white-space: pre-line; }
+        .menu-options { margin: 3px 0 0; padding-left: 20px; color: #57534e; }
+        .menu-options li { margin-bottom: 2px; }
         .closing { margin-top: 22px; }
         .signatures { width: 100%; margin-top: 28px; border-collapse: collapse; text-align: center; page-break-inside: avoid; }
         .signature { width: 50%; padding: 0 18px; vertical-align: top; }
@@ -58,6 +60,9 @@
 <body>
     @php
         $rp = fn ($amount) => 'Rp ' . number_format($amount, 0, ',', '.');
+        $itemsByServiceDate = $order->items->groupBy(
+            fn ($item) => ($item->service_date ?? $order->event_date)->toDateString()
+        )->sortKeys();
     @endphp
 
     <main class="offer-card">
@@ -125,20 +130,6 @@
             </table>
         </section>
 
-        @if ($order->items->contains(fn ($item) => $item->service_label))
-            <section class="section">
-                <h2>Sesi Penyajian</h2>
-                @foreach ($order->items as $item)
-                    @if ($item->service_label)
-                        <div class="menu-entry">
-                            <h3>{{ $item->service_label }}</h3>
-                            <p>{{ $item->item_name }} ({{ number_format($item->quantity) }} x {{ $rp($item->unit_price) }})</p>
-                        </div>
-                    @endif
-                @endforeach
-            </section>
-        @endif
-
         <section class="section">
             <h2>Harga Paket</h2>
             <table class="items-table">
@@ -158,9 +149,6 @@
                             <td>
                                 <strong>{{ $item->item_name }}</strong>
                                 <div class="item-description">{{ $item->package_id ? 'Paket Catering' : 'Menu Satuan' }}</div>
-                                @if ($item->selected_menu_names)
-                                    <div class="item-description">Menu pilihan: {{ implode(', ', $item->selected_menu_names) }}</div>
-                                @endif
                             </td>
                             <td class="amount">{{ $rp($item->unit_price) }}</td>
                             <td class="quantity">{{ number_format($item->quantity) }}</td>
@@ -174,6 +162,45 @@
                 </tbody>
             </table>
         </section>
+
+        <section class="section">
+            <h2>Rincian Menu per Tanggal</h2>
+            @foreach ($itemsByServiceDate as $serviceDate => $items)
+                <div class="menu-entry">
+                    <h3>{{ \Illuminate\Support\Carbon::parse($serviceDate)->translatedFormat('l, d F Y') }}</h3>
+                    @foreach ($items as $item)
+                        <div class="menu-entry">
+                            <h3>
+                                {{ $item->item_name }}
+                                @if ($item->service_label)
+                                    — {{ $item->service_label }}
+                                @endif
+                            </h3>
+                            @if ($item->service_time)
+                                <p>Waktu: {{ substr($item->service_time, 0, 5) }} WIB</p>
+                            @endif
+                            @if ($item->package_id && $item->selected_menu_names)
+                                <p><strong>Menu pilihan:</strong></p>
+                                <ol class="menu-options">
+                                    @foreach ($item->selected_menu_names as $menuName)
+                                        <li>{{ $menuName }}</li>
+                                    @endforeach
+                                </ol>
+                            @elseif ($item->menu_id && $item->item_description)
+                                <p>{{ $item->item_description }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        </section>
+
+        @if ($order->notes)
+            <section class="section">
+                <h2>Catatan Khusus</h2>
+                <p>{{ $order->notes }}</p>
+            </section>
+        @endif
 
         <section class="section">
             <h2>Ringkasan Pembayaran</h2>
@@ -197,31 +224,13 @@
             </table>
         </section>
 
-        <section class="section">
-            <h2>Menu Catering</h2>
-            @foreach ($order->items as $item)
-                <div class="menu-entry">
-                    <h3>{{ $item->item_name }}</h3>
-                    @if ($item->package_id && $item->selected_menu_names)
-                        <p><strong>Menu pilihan:</strong> {{ implode(', ', $item->selected_menu_names) }}</p>
-                    @elseif ($item->menu_id && $item->item_description)
-                        <p>{{ $item->item_description }}</p>
-                    @endif
-                </div>
-            @endforeach
-        </section>
-
-        @if ($order->notes)
-            <section class="section">
-                <h2>Catatan Khusus</h2>
-                <p>{{ $order->notes }}</p>
-            </section>
-        @endif
-
-        <p class="closing">
-            Demikian rincian invoice ini kami sampaikan. Terima kasih telah mempercayakan kebutuhan catering
-            Anda kepada Yans Catering.
-        </p>
+        <div class="closing">
+            @if ($order->payment_status === 'Lunas')
+                <p>Terima kasih atas kepercayaan Anda kepada Yans Catering. Seluruh pembayaran telah kami terima. Kami akan menyiapkan pesanan sesuai rincian acara dan jadwal yang tercantum pada invoice ini.</p>
+            @else
+                <p>Mohon konfirmasi pembayaran dengan melakukan transfer DP atau pelunasan ke rekening BCA 137 137 0272 a.n. Yanyan Sopian. Setelah transfer, mohon kirimkan bukti pembayaran. Terima kasih.</p>
+            @endif
+        </div>
 
         <table class="signatures">
             <tr>

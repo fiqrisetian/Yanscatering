@@ -31,7 +31,7 @@
         <h1 class="text-2xl font-bold text-stone-900">Dashboard</h1>
         <p class="text-sm text-stone-500">{{ now()->translatedFormat('l, d F Y') }} · Selamat datang di {{ config('app.name', 'Yans Catering') }}</p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap items-center gap-2">
         <form method="GET" action="{{ route('dashboard') }}">
             <select name="periode" onchange="this.form.submit()"
                     class="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 shadow-xs focus:ring-2 focus:ring-orange-500">
@@ -40,9 +40,9 @@
                 @endforeach
             </select>
         </form>
-        <a href="{{ route('orders.create') }}" class="rounded-lg bg-orange-600 hover:bg-orange-700 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            + Pesanan Baru
+        <a href="#rekap-bulanan" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-left shadow-xs transition hover:bg-emerald-100">
+            <span class="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Rekap Bulanan</span>
+            <span class="block text-sm font-bold text-emerald-900">{{ $rp($stats['received']) }} · {{ $periods[$period] }}</span>
         </a>
     </div>
 </header>
@@ -77,6 +77,49 @@
         <div class="text-sm font-medium text-stone-500">Belum Lunas (Piutang)</div>
         <div class="text-2xl font-bold mt-1 text-red-600">{{ $rp($stats['outstanding']) }}</div>
         <div class="text-xs mt-1 text-stone-400">{{ $stats['outstanding_count'] }} pesanan, semua periode</div>
+    </div>
+</section>
+
+<section id="rekap-bulanan" class="mb-6 rounded-xl bg-white border border-stone-200 p-5 shadow-xs">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3">
+        <div>
+            <h2 class="font-bold text-stone-900 text-lg">Rekap Penerimaan Bulanan</h2>
+            <p class="text-xs text-stone-500">Pembayaran diterima berdasarkan periode {{ $periods[$period] }}.</p>
+        </div>
+        <a href="{{ route('dashboard.monthly-export', ['periode' => $period]) }}" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+            Unduh Rekap Excel/CSV
+        </a>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[520px] text-sm">
+            <thead class="border-b border-stone-200 bg-stone-50 text-left text-xs font-semibold text-stone-500">
+                <tr>
+                    <th class="px-4 py-3">Bulan</th>
+                    <th class="px-4 py-3 text-center">Jumlah Transaksi</th>
+                    <th class="px-4 py-3 text-right">Uang Diterima</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+                @forelse ($monthlyIncome as $month)
+                    <tr>
+                        <td class="px-4 py-3 font-semibold text-stone-800">{{ $month['month_label'] }}</td>
+                        <td class="px-4 py-3 text-center text-stone-600">{{ number_format($month['transaction_count']) }} transaksi</td>
+                        <td class="px-4 py-3 text-right font-bold text-emerald-700">{{ $rp($month['total_amount']) }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="3" class="px-4 py-6 text-center text-stone-500">Tidak ada bulan pada periode ini.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+            <tfoot class="border-t-2 border-stone-200 bg-stone-50">
+                <tr>
+                    <th colspan="2" class="px-4 py-3 text-left font-bold text-stone-700">Total uang diterima dalam periode</th>
+                    <th class="px-4 py-3 text-right font-bold text-emerald-700">{{ $rp($stats['received']) }}</th>
+                </tr>
+            </tfoot>
+        </table>
     </div>
 </section>
 

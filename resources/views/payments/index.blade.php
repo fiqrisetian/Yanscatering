@@ -142,6 +142,9 @@
                             <span class="px-2 py-0.5 rounded text-xs font-medium border {{ $methodBadge[$p->method] ?? 'bg-stone-100 text-stone-700' }}">
                                 {{ $p->method_label }}
                             </span>
+                            @if ($p->notes)
+                                <div class="mt-1 text-xs text-stone-500">{{ $p->notes }}</div>
+                            @endif
                         </td>
                         <td class="py-3 px-3 text-xs text-stone-600">
                             @if ($p->proof_path)

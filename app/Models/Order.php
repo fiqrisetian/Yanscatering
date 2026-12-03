@@ -28,6 +28,7 @@ class Order extends Model
     protected $fillable = [
         'order_number', 'customer_id', 'source', 'order_date', 'event_date', 'event_end_date',
         'event_location', 'event_schedule', 'participant_count', 'status', 'total_amount', 'notes',
+        'payment_notes',
     ];
 
     protected $casts = [
@@ -104,6 +105,7 @@ class Order extends Model
     public function getPaymentStatusAttribute(): string
     {
         return match (true) {
+            $this->paid_amount <= 0 && stripos($this->payment_notes ?? '', 'di tempat') !== false => 'Bayar di Tempat',
             $this->paid_amount <= 0 => 'Belum Bayar',
             $this->paid_amount >= $this->total_amount => 'Lunas',
             default => 'DP',

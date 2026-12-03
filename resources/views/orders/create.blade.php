@@ -241,36 +241,42 @@
         <div class="rounded-xl bg-emerald-50/60 border border-emerald-200 p-5 shadow-xs space-y-4">
             <div class="flex items-center justify-between border-b border-emerald-100 pb-3">
                 <label class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" name="record_payment" id="recordPayment" value="1" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                    <input type="checkbox" name="record_payment" id="recordPayment" value="1" @checked(old('record_payment', true)) class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
                     <span class="font-bold text-stone-900 text-sm">Catat Pembayaran Langsung / DP di Tempat (Kasir / Outlet)</span>
                 </label>
             </div>
 
-            <div id="paymentFields" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div id="paymentFields" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-stone-700 mb-1">Nominal Pembayaran (Rp)</label>
-                    <input type="number" name="payment_amount" id="paymentAmount" value="{{ old('payment_amount', 0) }}" min="0" placeholder="0" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-900">
+                    <input type="number" name="payment_amount" id="paymentAmount" value="{{ old('payment_amount') }}" min="1" placeholder="0" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-900">
                     <div class="flex gap-1.5 mt-1.5">
                         <button type="button" id="btnDp30" class="text-[11px] bg-white border border-stone-300 hover:bg-stone-50 px-2 py-0.5 rounded text-stone-700">DP 30%</button>
                         <button type="button" id="btnDp50" class="text-[11px] bg-white border border-stone-300 hover:bg-stone-50 px-2 py-0.5 rounded text-stone-700">DP 50%</button>
                         <button type="button" id="btnLunas" class="text-[11px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded">Lunas (100%)</button>
                     </div>
+                    <span class="text-[11px] text-stone-400 mt-1 block">Kosongkan jika pembayaran belum diterima.</span>
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-stone-700 mb-1">Metode Pembayaran</label>
                     <select name="payment_method" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
                         @foreach ($paymentMethods as $pm => $pmlabel)
-                            <option value="{{ $pm }}" @selected($pm === 'tunai')>{{ $pmlabel }}</option>
+                            <option value="{{ $pm }}" @selected(old('payment_method', 'tunai') === $pm)>{{ $pmlabel }}</option>
                         @endforeach
                     </select>
-                    <span class="text-[11px] text-stone-400 mt-1 block">Khusus offline: utamakan Tunai / QRIS</span>
+                    <span class="text-[11px] text-stone-400 mt-1 block">Tunai untuk pembayaran di tempat / outlet.</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Catatan Pembayaran</label>
+                    <input type="text" name="payment_notes" value="{{ old('payment_notes') }}" maxlength="255" placeholder="Contoh: dibayar tunai di outlet" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-stone-700 mb-1">Upload Bukti Pembayaran</label>
                     <input type="file" name="payment_proof" accept=".jpg,.jpeg,.png,.pdf" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
-                    <span class="text-[11px] text-stone-400 mt-1 block">PDF, JPG, atau PNG (maks. 5 MB)</span>
+                    <span class="text-[11px] text-stone-400 mt-1 block">Opsional: PDF, JPG, atau PNG (maks. 5 MB)</span>
                 </div>
             </div>
         </div>

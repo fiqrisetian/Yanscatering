@@ -217,6 +217,121 @@ class CateringAppTest extends TestCase
         $this->get(route('payments.proof', $payment))->assertRedirect(route('login'));
     }
 
+    public function test_order_can_be_created_without_recording_payment(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $menu = $this->createMenu();
+
+        $response = $this->actingAs($user)->post('/admin/orders', [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'datang_langsung',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(5)->toDateString(),
+            'event_location' => 'Bayar di tempat',
+            'items' => [
+                [
+                    'type' => 'menu',
+                    'id' => $menu->id,
+                    'price' => $menu->price,
+                    'qty' => 1,
+                ],
+            ],
+            'record_payment' => 1,
+            'payment_amount' => '',
+            'payment_method' => 'tunai',
+            'payment_notes' => 'Dibayar di tempat',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('orders', [
+            'customer_id' => $customer->id,
+            'event_location' => 'Bayar di tempat',
+            'payment_notes' => 'Dibayar di tempat',
+        ]);
+        $this->assertDatabaseCount('payments', 0);
+
+        $order = Order::latest('id')->firstOrFail();
+        $this->view('orders.invoice', [
+            'order' => $order->load(['customer', 'items', 'payments'])->loadSum('payments', 'amount'),
+            'logoDataUri' => 'data:image/jpeg;base64,',
+        ])
+            ->assertSee('Bayar di Tempat')
+            ->assertSee('Dibayar di tempat')
+            ->assertSee('Pembayaran dilakukan di tempat')
+            ->assertDontSee('Mohon konfirmasi pembayaran dengan melakukan transfer');
+    }
+
+    public function test_unchecked_payment_fields_do_not_prevent_order_creation(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $menu = $this->createMenu();
+
+        $response = $this->actingAs($user)->post('/admin/orders', [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'datang_langsung',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(5)->toDateString(),
+            'event_location' => 'Bayar di tempat',
+            'items' => [
+                [
+                    'type' => 'menu',
+                    'id' => $menu->id,
+                    'price' => $menu->price,
+                    'qty' => 1,
+                ],
+            ],
+            'payment_amount' => 0,
+            'payment_method' => 'tunai',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('orders', [
+            'customer_id' => $customer->id,
+            'event_location' => 'Bayar di tempat',
+        ]);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_can_record_cash_payment_with_notes_and_without_proof(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $menu = $this->createMenu();
+
+        $response = $this->actingAs($user)->post('/admin/orders', [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'datang_langsung',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(5)->toDateString(),
+            'event_location' => 'Outlet Yans Catering',
+            'items' => [
+                [
+                    'type' => 'menu',
+                    'id' => $menu->id,
+                    'price' => $menu->price,
+                    'qty' => 1,
+                ],
+            ],
+            'record_payment' => 1,
+            'payment_amount' => 10000,
+            'payment_method' => 'tunai',
+            'payment_notes' => 'Dibayar tunai di outlet',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('payments', [
+            'method' => 'tunai',
+            'amount' => 10000,
+            'notes' => 'Dibayar tunai di outlet',
+            'proof_path' => null,
+        ]);
+    }
+
     public function test_order_can_include_multiple_menu_items_and_uses_catalog_prices(): void
     {
         $customer = $this->createCustomer();

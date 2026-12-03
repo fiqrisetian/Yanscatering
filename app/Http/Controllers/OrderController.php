@@ -149,9 +149,10 @@ class OrderController extends Controller
 
             // Pembayaran langsung (misal DP Tunai di tempat)
             'record_payment' => 'nullable|boolean',
-            'payment_amount' => 'nullable|numeric|min:1',
-            'payment_method' => 'nullable|in:'.implode(',', array_keys(Payment::METHODS)),
-            'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|extensions:jpg,jpeg,png,pdf|max:5120',
+            'payment_amount' => 'exclude_unless:record_payment,1|nullable|numeric|min:1',
+            'payment_method' => 'exclude_unless:record_payment,1|nullable|in:'.implode(',', array_keys(Payment::METHODS)),
+            'payment_notes' => 'nullable|string|max:255',
+            'payment_proof' => 'exclude_unless:record_payment,1|nullable|file|mimes:jpg,jpeg,png,pdf|extensions:jpg,jpeg,png,pdf|max:5120',
         ];
 
         $items = $request->input('items');
@@ -249,6 +250,7 @@ class OrderController extends Controller
                     'participant_count' => $validated['participant_count'] ?? null,
                     'status' => 'baru',
                     'notes' => $validated['notes'] ?? null,
+                    'payment_notes' => $validated['payment_notes'] ?? null,
                     'total_amount' => 0,
                 ]);
 
@@ -310,6 +312,7 @@ class OrderController extends Controller
                         'amount' => $paidAmount,
                         'paid_at' => $validated['order_date'],
                         'method' => $validated['payment_method'] ?? 'tunai',
+                        'notes' => $validated['payment_notes'] ?? null,
                         'proof_path' => $paymentProofPath,
                     ]);
 

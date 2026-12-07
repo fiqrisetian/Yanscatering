@@ -476,10 +476,11 @@ class CateringAppTest extends TestCase
                 'Ringkasan Pembayaran',
                 'Mohon konfirmasi pembayaran',
             ])
-            ->assertSee('BCA 137 137 0272')
+            ->assertSee('BCA 1371370272')
             ->assertSee('Ayam bakar madu')
+            ->assertSeeTextInOrder(['Ayam bakar madu', 'Air mineral'])
             ->assertDontSee('Nasi putih')
-            ->assertSee("YAN'S-MANAGEMENT", false)
+            ->assertSee("CV.YAN's CATERING", false)
             ->assertSee('Jl. Kolonel Masturi No. 20')
             ->assertSee('Ringkasan Pembayaran')
             ->assertSee('Sisa Tagihan');
@@ -514,6 +515,19 @@ class CateringAppTest extends TestCase
             'event_schedule' => 'Sabtu sore',
             'participant_count' => 50,
             'status' => 'dikonfirmasi',
+            'items' => $order->items->map(fn ($item) => [
+                'item_id' => $item->id,
+                'type' => $item->menu_id !== null ? 'menu' : ($item->package_id !== null ? 'package' : 'custom'),
+                'id' => $item->menu_id ?? $item->package_id,
+                'item_name' => $item->item_name,
+                'item_description' => $item->item_description,
+                'unit_price' => $item->unit_price,
+                'qty' => $item->quantity,
+                'service_label' => $item->service_label,
+                'service_date' => $item->service_date?->format('Y-m-d'),
+                'service_time' => $item->service_time ? substr($item->service_time, 0, 5) : null,
+                'menu_options' => $item->selected_menu_names,
+            ])->all(),
         ]);
 
         $updateResponse->assertRedirect(route('orders.index'));
@@ -527,6 +541,134 @@ class CateringAppTest extends TestCase
             ->patch("/admin/orders/{$order->id}/status", ['status' => 'selesai'])
             ->assertRedirect(route('orders.index'));
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'selesai']);
+    }
+
+    public function test_saved_order_items_can_be_edited_added_and_removed_without_changing_payments(): void
+    {
+        $customer = $this->createCustomer();
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $replacementMenu = Menu::create([
+            'name' => 'Menu Pengganti',
+            'category' => 'Menu Acara',
+            'price' => 18000,
+            'is_active' => true,
+        ]);
+        $package = Package::create([
+            'name' => 'Paket Rapat',
+            'description' => "Snack box\nAir mineral",
+            'price' => 50000,
+            'is_active' => true,
+        ]);
+        $order = $this->createOrder($customer, ['total_amount' => 42000]);
+        $itemToEdit = $order->items()->create([
+            'menu_id' => $menu->id,
+            'item_name' => 'Nama menu salah ketik',
+            'item_description' => 'Keterangan lama',
+            'unit_price' => 32000,
+            'quantity' => 1,
+            'subtotal' => 32000,
+            'service_date' => now()->addDays(3)->toDateString(),
+        ]);
+        $itemToDelete = $order->items()->create([
+            'menu_id' => $menu->id,
+            'item_name' => 'Item yang akan dihapus',
+            'unit_price' => 10000,
+            'quantity' => 1,
+            'subtotal' => 10000,
+        ]);
+        $payment = $order->payments()->create([
+            'type' => 'dp',
+            'amount' => 5000,
+            'paid_at' => today()->toDateString(),
+            'method' => 'tunai',
+        ]);
+
+        $editForm = $this->actingAs($user)->get(route('orders.edit', $order));
+        $editForm->assertOk()
+            ->assertSee('Rincian Menu / Paket Pesanan')
+            ->assertSee('Nama menu salah ketik')
+            ->assertSee('Tambah item');
+
+        $payload = [
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->addDays(3)->toDateString(),
+            'event_end_date' => now()->addDays(4)->toDateString(),
+            'event_location' => 'Lokasi acara diperbarui',
+            'event_schedule' => 'Makan malam',
+            'participant_count' => 25,
+            'status' => 'dikonfirmasi',
+            'notes' => 'Catatan pesanan diperbarui',
+            'payment_notes' => 'Transfer DP',
+            'items' => [
+                [
+                    'item_id' => $itemToEdit->id,
+                    'type' => 'menu',
+                    'id' => $replacementMenu->id,
+                    'item_name' => 'Menu Pengganti - nama diperbaiki',
+                    'item_description' => 'Keterangan baru',
+                    'unit_price' => 25000,
+                    'qty' => 3,
+                    'service_label' => 'Makan malam',
+                    'service_date' => now()->addDays(4)->toDateString(),
+                    'service_time' => '19:15',
+                ],
+                [
+                    'item_id' => '',
+                    'type' => 'package',
+                    'id' => $package->id,
+                    'item_name' => 'Paket Rapat',
+                    'item_description' => "Snack box\nAir mineral",
+                    'unit_price' => 50000,
+                    'qty' => 2,
+                    'service_label' => 'Snack sore',
+                    'service_date' => now()->addDays(3)->toDateString(),
+                    'service_time' => '15:00',
+                    'menu_options' => ['Snack box'],
+                ],
+            ],
+        ];
+
+        $invalidPayload = $payload;
+        $invalidPayload['items'][1]['menu_options'] = ['Menu yang tidak ada di paket'];
+        $this->actingAs($user)
+            ->put(route('orders.update', $order), $invalidPayload)
+            ->assertSessionHasErrors('items.1.menu_options.0');
+        $this->assertSame(42000, $order->fresh()->total_amount);
+        $this->assertSame(2, $order->items()->count());
+        $this->assertSame(1, $order->payments()->count());
+
+        $response = $this->actingAs($user)->put(route('orders.update', $order), $payload);
+
+        $response->assertRedirect(route('orders.index'));
+        $order->refresh();
+        $this->assertSame(175000, $order->total_amount);
+        $this->assertSame(2, $order->items()->count());
+        $this->assertDatabaseMissing('order_items', ['id' => $itemToDelete->id]);
+        $this->assertDatabaseHas('order_items', [
+            'id' => $itemToEdit->id,
+            'menu_id' => $replacementMenu->id,
+            'item_name' => 'Menu Pengganti - nama diperbaiki',
+            'unit_price' => 25000,
+            'quantity' => 3,
+            'subtotal' => 75000,
+            'service_label' => 'Makan malam',
+            'service_time' => '19:15',
+        ]);
+        $packageItem = $order->items()->where('package_id', $package->id)->firstOrFail();
+        $this->assertSame(100000, $packageItem->subtotal);
+        $this->assertSame(['Snack box'], $packageItem->selected_menu_names);
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'event_location' => 'Lokasi acara diperbarui',
+            'notes' => 'Catatan pesanan diperbarui',
+            'payment_notes' => 'Transfer DP',
+            'total_amount' => 175000,
+        ]);
+        $this->assertSame($payment->id, $order->payments()->firstOrFail()->id);
+        $this->assertSame(5000, $order->payments()->sum('amount'));
     }
 
     public function test_order_creation_rejects_an_item_id_that_does_not_exist(): void
@@ -608,6 +750,85 @@ class CateringAppTest extends TestCase
         $this->actingAs($user)->get('/admin/menus?tab=package')
             ->assertOk()
             ->assertSee('Pilihan paket: Menu Uji, Ayam Goreng');
+    }
+
+    public function test_order_form_can_edit_a_selected_menu_as_json(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user)->get(route('orders.create'))
+            ->assertOk()
+            ->assertSee('Edit Menu');
+
+        $this->actingAs($user)->putJson(route('menus.update', $menu), [
+            'name' => '',
+            'category' => 'Menu Spesial',
+            'price' => 27500,
+            'is_active' => true,
+        ])->assertInvalid(['name']);
+
+        $this->assertDatabaseHas('menus', [
+            'id' => $menu->id,
+            'name' => 'Menu Uji',
+            'price' => 32000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->putJson(route('menus.update', $menu), [
+            'name' => 'Menu Uji Diperbarui',
+            'category' => 'Menu Spesial',
+            'price' => 27500,
+            'is_active' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('menu.name', 'Menu Uji Diperbarui')
+            ->assertJsonPath('menu.category', 'Menu Spesial')
+            ->assertJsonPath('menu.price', 27500);
+
+        $this->assertDatabaseHas('menus', [
+            'id' => $menu->id,
+            'name' => 'Menu Uji Diperbarui',
+            'category' => 'Menu Spesial',
+            'price' => 27500,
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseCount('menus', 1);
+    }
+
+    public function test_order_form_can_edit_a_selected_package_as_json(): void
+    {
+        $user = User::factory()->create();
+        $package = Package::create([
+            'name' => 'Paket Uji',
+            'description' => "Nasi putih\nAyam lada hitam",
+            'price' => 20000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->get(route('orders.create'))
+            ->assertOk()
+            ->assertSee('Edit Paket');
+
+        $this->actingAs($user)->putJson(route('packages.update', $package), [
+            'name' => 'Paket Uji Diperbarui',
+            'description' => "Nasi putih\nAyam lada hitam\nCapcay",
+            'price' => 25000,
+            'is_active' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('package.name', 'Paket Uji Diperbarui')
+            ->assertJsonPath('package.price', 25000)
+            ->assertJsonPath('package.menu_options', ['Nasi putih', 'Ayam lada hitam', 'Capcay']);
+
+        $this->assertDatabaseHas('packages', [
+            'id' => $package->id,
+            'name' => 'Paket Uji Diperbarui',
+            'description' => "Nasi putih\nAyam lada hitam\nCapcay",
+            'price' => 25000,
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseCount('packages', 1);
     }
 
     public function test_package_order_menu_selections_are_limited_to_package_options(): void
@@ -770,48 +991,96 @@ class CateringAppTest extends TestCase
     {
         $user = User::factory()->create();
         $customer = $this->createCustomer();
-        $outsideRangeOrder = $this->createOrder($customer);
+        $outsideRangeOrder = $this->createOrder($customer, [
+            'event_date' => now()->subMonthsNoOverflow(3)->startOfMonth()->addDays(10)->toDateString(),
+            'total_amount' => 5000000,
+        ]);
         $outsideRangeOrder->payments()->create([
             'type' => 'dp',
             'amount' => 50000,
-            'paid_at' => now()->subMonthsNoOverflow(3)->startOfMonth()->toDateString(),
+            'paid_at' => now()->startOfMonth()->toDateString(),
             'method' => 'transfer',
         ]);
-        $lastMonthOrder = $this->createOrder($customer);
+        $outsideRangeOrder->items()->create([
+            'item_name' => 'Menu di luar periode acara',
+            'unit_price' => 10000,
+            'quantity' => 9,
+            'subtotal' => 90000,
+        ]);
+        $lastMonthOrder = $this->createOrder($customer, [
+            'order_date' => now()->toDateString(),
+            'event_date' => now()->subMonthNoOverflow()->startOfMonth()->addDays(10)->toDateString(),
+            'total_amount' => 2000000,
+        ]);
         $lastMonthOrder->payments()->create([
             'type' => 'dp',
-            'amount' => 15000,
-            'paid_at' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
+            'amount' => 200000,
+            'paid_at' => now()->startOfMonth()->toDateString(),
             'method' => 'transfer',
         ]);
-        $currentMonthOrder = $this->createOrder($customer);
+        $lastMonthOrder->items()->create([
+            'item_name' => 'Menu acara bulan lalu',
+            'unit_price' => 12000,
+            'quantity' => 3,
+            'subtotal' => 36000,
+        ]);
+        $currentMonthOrder = $this->createOrder($customer, [
+            'order_date' => now()->subMonthNoOverflow()->toDateString(),
+            'event_date' => now()->startOfMonth()->addDays(10)->toDateString(),
+            'source' => 'whatsapp',
+            'total_amount' => 3000000,
+        ]);
         $currentMonthOrder->payments()->create([
             'type' => 'dp',
-            'amount' => 25000,
-            'paid_at' => now()->startOfMonth()->toDateString(),
+            'amount' => 300000,
+            'paid_at' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             'method' => 'tunai',
+        ]);
+        $currentMonthOrder->items()->create([
+            'item_name' => 'Menu acara bulan ini',
+            'unit_price' => 15000,
+            'quantity' => 4,
+            'subtotal' => 60000,
         ]);
 
         $lastMonth = now()->subMonthNoOverflow()->startOfMonth();
         $lastMonthView = $this->actingAs($user)->get(route('dashboard', ['periode' => 'bulan_lalu']));
         $lastMonthView->assertOk()
-            ->assertSeeTextInOrder(['Rekap Penerimaan Bulanan', $lastMonth->translatedFormat('F Y'), '1 transaksi', 'Rp 15.000']);
+            ->assertSeeTextInOrder(['Rekap Pembayaran per Bulan Acara', $lastMonth->translatedFormat('F Y'), '1 pembayaran', 'Rp 200.000'])
+            ->assertViewHas('stats', fn ($stats) => $stats['order_count'] === 1
+                && $stats['order_value'] === 2000000
+                && $stats['received'] === 200000
+                && $stats['offline_count'] === 1
+                && $stats['online_count'] === 0)
+            ->assertViewHas('topItems', fn ($items) => $items->pluck('item_name')->all() === ['Menu acara bulan lalu']);
 
         $currentMonthView = $this->actingAs($user)->get(route('dashboard', ['periode' => 'bulan_ini']));
         $currentMonthView->assertOk()
-            ->assertSeeTextInOrder(['Rekap Penerimaan Bulanan', now()->translatedFormat('F Y'), '1 transaksi', 'Rp 25.000']);
+            ->assertSeeTextInOrder(['Rekap Pembayaran per Bulan Acara', now()->translatedFormat('F Y'), '1 pembayaran', 'Rp 300.000'])
+            ->assertViewHas('stats', fn ($stats) => $stats['order_count'] === 1
+                && $stats['order_value'] === 3000000
+                && $stats['received'] === 300000
+                && $stats['offline_count'] === 0
+                && $stats['online_count'] === 1)
+            ->assertViewHas('topItems', fn ($items) => $items->pluck('item_name')->all() === ['Menu acara bulan ini'])
+            ->assertViewHas('chart', function ($chart): bool {
+                return $chart['value'][4] === 2.0
+                    && $chart['value'][5] === 3.0
+                    && $chart['received'][4] === 0.2
+                    && $chart['received'][5] === 0.3;
+            });
 
         $lastMonthStart = $lastMonth->toDateString();
         $lastMonthEnd = $lastMonth->copy()->endOfMonth()->toDateString();
         $lastMonthExport = $this->actingAs($user)->get(route('dashboard.monthly-export', ['periode' => 'bulan_lalu']));
         $lastMonthExport
             ->assertOk()
-            ->assertDownload("laporan-pendapatan-bulanan-{$lastMonthStart}-sd-{$lastMonthEnd}.csv")
+            ->assertDownload("laporan-pendapatan-bulan-acara-{$lastMonthStart}-sd-{$lastMonthEnd}.csv")
             ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
             ->assertStreamed();
         $lastMonthCsv = $lastMonthExport->streamedContent();
-        $this->assertStringContainsString($lastMonth->format('Y-m').';1;15000', $lastMonthCsv);
-        $this->assertStringContainsString('"TOTAL PERIODE";1;15000', $lastMonthCsv);
+        $this->assertStringContainsString($lastMonth->format('Y-m').';1;200000', $lastMonthCsv);
+        $this->assertStringContainsString('"TOTAL PERIODE ACARA";1;200000', $lastMonthCsv);
         $this->assertStringNotContainsString(now()->format('Y-m'), $lastMonthCsv);
 
         $currentMonthStart = now()->startOfMonth()->toDateString();
@@ -819,20 +1088,20 @@ class CateringAppTest extends TestCase
         $currentMonthExport = $this->actingAs($user)->get(route('dashboard.monthly-export', ['periode' => 'bulan_ini']));
         $currentMonthExport
             ->assertOk()
-            ->assertDownload("laporan-pendapatan-bulanan-{$currentMonthStart}-sd-{$currentMonthEnd}.csv")
+            ->assertDownload("laporan-pendapatan-bulan-acara-{$currentMonthStart}-sd-{$currentMonthEnd}.csv")
             ->assertStreamed();
         $currentMonthCsv = $currentMonthExport->streamedContent();
-        $this->assertStringContainsString(now()->format('Y-m').';1;25000', $currentMonthCsv);
-        $this->assertStringContainsString('"TOTAL PERIODE";1;25000', $currentMonthCsv);
+        $this->assertStringContainsString(now()->format('Y-m').';1;300000', $currentMonthCsv);
+        $this->assertStringContainsString('"TOTAL PERIODE ACARA";1;300000', $currentMonthCsv);
         $this->assertStringNotContainsString($lastMonth->format('Y-m'), $currentMonthCsv);
 
         $threeMonthExport = $this->actingAs($user)->get(route('dashboard.monthly-export', ['periode' => '3_bulan']));
         $threeMonthExport->assertOk()->assertStreamed();
         $threeMonthCsv = $threeMonthExport->streamedContent();
         $this->assertStringContainsString(now()->subMonthsNoOverflow(2)->format('Y-m').';0;0', $threeMonthCsv);
-        $this->assertStringContainsString(now()->subMonthNoOverflow()->format('Y-m').';1;15000', $threeMonthCsv);
-        $this->assertStringContainsString(now()->format('Y-m').';1;25000', $threeMonthCsv);
-        $this->assertStringContainsString('"TOTAL PERIODE";2;40000', $threeMonthCsv);
+        $this->assertStringContainsString(now()->subMonthNoOverflow()->format('Y-m').';1;200000', $threeMonthCsv);
+        $this->assertStringContainsString(now()->format('Y-m').';1;300000', $threeMonthCsv);
+        $this->assertStringContainsString('"TOTAL PERIODE ACARA";2;500000', $threeMonthCsv);
         $this->assertStringNotContainsString(now()->subMonthsNoOverflow(3)->format('Y-m'), $threeMonthCsv);
 
     }

@@ -9,14 +9,14 @@
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; color: #292524; background: #f5f5f4; margin: 0; padding: 20px; font-size: 12px; line-height: 1.5; }
         .offer-card { background: #fff; max-width: 800px; margin: 0 auto; padding: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
-        .letterhead { background: #fff; border-bottom: 3px solid #e26c09; }
+        .letterhead { background: #fff; border-bottom: 3px solid #ff7300; }
         .letterhead-table { width: 100%; border-collapse: collapse; background: #ffffff; }
         .letterhead-table td { padding: 14px 18px; vertical-align: middle; }
         .logo-cell { width: 132px; text-align: center; }
         .letterhead img { width: 108px; height: 108px; padding: 1px; background: #fff; object-fit: contain; }
         .brand-copy { text-align: center; padding-right: 132px !important; }
-        .brand-name { color: #f2a271; font-size: 25px; font-weight: 800; letter-spacing: 0.5px; line-height: 1.2; white-space: nowrap; }
-        .brand-group { margin-left: 7px; color: #78c89e; }
+        .brand-name { color: #ff6200; font-size: 25px; font-weight: 800; letter-spacing: 0.5px; line-height: 1.2; white-space: nowrap; }
+        .brand-group { margin-left: 7px; color: #0fa055; }
         .brand-details { margin-top: 7px; color: #292524; font-size: 11px; line-height: 1.45; }
         .brand-meta { margin-top: 5px; color: #292524; font-size: 10.5px; font-weight: 600; }
         .brand-meta div { margin-top: 2px; }
@@ -73,7 +73,7 @@
                         <img src="{{ $logoDataUri }}" alt="Logo Yan's Catering">
                     </td>
                     <td class="brand-copy">
-                        <div class="brand-name">CV.YAN'S-MANAGEMENT <span class="brand-group">Group</span></div>
+                        <div class="brand-name">CV.YAN's CATERING <span class="brand-group">Group</span></div>
                         <div class="brand-details">Jl. Kolonel Masturi No. 20 RT 03/RW 07, Kertawangi, Cisarua, Kab. Bandung Barat</div>
                         <div class="brand-meta">
                             <div><strong>Contact Us :</strong> 085722254878 / 085797992823</div>

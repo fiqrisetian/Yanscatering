@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Menu;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -350,10 +351,44 @@ class OrderController extends Controller
     {
         $order->load(['customer', 'items']);
         $customers = Customer::orderBy('name')->get();
+        $menuIds = $order->items->pluck('menu_id')->filter()->all();
+        $packageIds = $order->items->pluck('package_id')->filter()->all();
+        $menus = Menu::query()
+            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $menuIds))
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+        $packages = Package::query()
+            ->where(fn ($query) => $query->where('is_active', true)->orWhereIn('id', $packageIds))
+            ->orderBy('name')
+            ->get();
+        $items = $order->items->map(fn (OrderItem $item): array => [
+            'item_id' => $item->id,
+            'type' => $item->menu_id !== null ? 'menu' : ($item->package_id !== null ? 'package' : 'custom'),
+            'id' => $item->menu_id ?? $item->package_id,
+            'item_name' => $item->item_name,
+            'item_description' => $item->item_description,
+            'unit_price' => $item->unit_price,
+            'qty' => $item->quantity,
+            'service_label' => $item->service_label,
+            'service_date' => $item->service_date?->format('Y-m-d'),
+            'service_time' => $item->service_time ? substr($item->service_time, 0, 5) : null,
+            'menu_options' => $item->selected_menu_names ?? [],
+        ])->all();
+        $originalItems = $order->items->mapWithKeys(fn (OrderItem $item): array => [
+            $item->id => [
+                'package_id' => $item->package_id,
+                'menu_options' => $item->selected_menu_names ?? [],
+            ],
+        ])->all();
 
         return view('orders.edit', [
             'order' => $order,
             'customers' => $customers,
+            'menus' => $menus,
+            'packages' => $packages,
+            'items' => $items,
+            'originalItems' => $originalItems,
             'sources' => Order::SOURCES,
             'statuses' => Order::STATUSES,
         ]);
@@ -361,7 +396,17 @@ class OrderController extends Controller
 
     public function update(Request $request, Order $order)
     {
-        $validated = $request->validate([
+        $currentItems = $order->items()->get()->keyBy('id');
+        $submittedItems = $request->input('items', []);
+        $packageIds = collect(is_array($submittedItems) ? $submittedItems : [])
+            ->filter(fn ($itemData) => is_array($itemData)
+                && ($itemData['type'] ?? null) === 'package'
+                && is_numeric($itemData['id'] ?? null))
+            ->pluck('id')
+            ->unique();
+        $availablePackages = Package::whereIn('id', $packageIds)->get()->keyBy('id');
+
+        $rules = [
             'customer_id' => 'required|exists:customers,id',
             'source' => 'required|in:'.implode(',', array_keys(Order::SOURCES)),
             'order_date' => 'required|date',
@@ -372,9 +417,195 @@ class OrderController extends Controller
             'participant_count' => 'nullable|integer|min:1',
             'status' => 'required|in:'.implode(',', array_keys(Order::STATUSES)),
             'notes' => 'nullable|string',
+            'payment_notes' => 'nullable|string|max:255',
+            'items' => 'required|array|min:1',
+            'items.*' => 'required|array:item_id,type,id,item_name,item_description,unit_price,qty,service_label,service_date,service_time,menu_options',
+            'items.*.item_id' => ['nullable', 'integer', Rule::exists('order_items', 'id')->where('order_id', $order->id)],
+            'items.*.type' => 'required|in:menu,package,custom',
+            'items.*.id' => 'nullable|integer',
+            'items.*.item_name' => 'required|string|max:255',
+            'items.*.item_description' => 'nullable|string',
+            'items.*.unit_price' => 'required|integer|min:0',
+            'items.*.qty' => 'required|integer|min:1',
+            'items.*.service_label' => 'nullable|string|max:100',
+            'items.*.service_date' => 'nullable|date',
+            'items.*.service_time' => 'nullable|date_format:H:i',
+            'items.*.menu_options' => 'nullable|array',
+        ];
+
+        $seenItemIds = [];
+
+        foreach (is_array($submittedItems) ? $submittedItems : [] as $index => $itemData) {
+            if (! is_array($itemData) || ! in_array($itemData['type'] ?? null, ['menu', 'package', 'custom'], true)) {
+                continue;
+            }
+
+            if (! empty($itemData['item_id']) && is_numeric($itemData['item_id'])) {
+                $itemId = (int) $itemData['item_id'];
+
+                if (in_array($itemId, $seenItemIds, true)) {
+                    $rules["items.{$index}.item_id"] = 'prohibited';
+                } else {
+                    $seenItemIds[] = $itemId;
+                }
+            }
+
+            if ($itemData['type'] === 'custom') {
+                $rules["items.{$index}.id"] = 'prohibited';
+                $rules["items.{$index}.menu_options"] = 'prohibited';
+
+                continue;
+            }
+
+            $existingItem = $currentItems->get((int) ($itemData['item_id'] ?? 0));
+            $table = $itemData['type'] === 'menu' ? 'menus' : 'packages';
+            $sameCatalogEntry = $existingItem !== null
+                && (($itemData['type'] === 'menu' && (int) $existingItem->menu_id === (int) ($itemData['id'] ?? 0))
+                    || ($itemData['type'] === 'package' && (int) $existingItem->package_id === (int) ($itemData['id'] ?? 0)));
+            $catalogRule = Rule::exists($table, 'id');
+
+            if (! $sameCatalogEntry) {
+                $catalogRule->where('is_active', true);
+            }
+
+            $rules["items.{$index}.id"] = ['required', 'integer', $catalogRule];
+
+            if ($itemData['type'] === 'menu') {
+                $rules["items.{$index}.menu_options"] = 'prohibited';
+
+                continue;
+            }
+
+            $availableMenuOptions = $availablePackages->get((int) ($itemData['id'] ?? 0))
+                ?->menu_options ?? [];
+
+            if ($sameCatalogEntry) {
+                $availableMenuOptions = array_values(array_unique([
+                    ...$availableMenuOptions,
+                    ...($existingItem->selected_menu_names ?? []),
+                ]));
+            }
+
+            if ($availableMenuOptions !== []) {
+                $rules["items.{$index}.menu_options"] = 'required|array|min:1';
+                $rules["items.{$index}.menu_options.*"] = [
+                    'required',
+                    'string',
+                    'distinct',
+                    Rule::in($availableMenuOptions),
+                ];
+            } else {
+                $rules["items.{$index}.menu_options"] = 'prohibited';
+            }
+        }
+
+        $validated = $request->validate($rules, [
+            'items.*.item_id.exists' => 'Salah satu rincian item bukan bagian dari pesanan ini.',
+            'items.*.id.exists' => 'Menu atau paket yang dipilih tidak tersedia atau sudah tidak aktif.',
+            'items.*.menu_options.required' => 'Pilih minimal satu menu yang tercantum pada paket ini.',
+            'items.*.menu_options.*.in' => 'Pilihan menu harus berasal dari isi paket yang dipilih.',
+            'items.*.menu_options.*.distinct' => 'Menu yang sama tidak dapat dipilih lebih dari satu kali.',
         ]);
 
-        $order->update($validated);
+        DB::transaction(function () use ($validated, $order, $currentItems): void {
+            $menuIds = collect($validated['items'])
+                ->where('type', 'menu')
+                ->pluck('id')
+                ->unique();
+            $packageIds = collect($validated['items'])
+                ->where('type', 'package')
+                ->pluck('id')
+                ->unique();
+            $menus = Menu::whereIn('id', $menuIds)->get()->keyBy('id');
+            $packages = Package::whereIn('id', $packageIds)->get()->keyBy('id');
+            $retainedItemIds = [];
+            $total = 0;
+
+            foreach ($validated['items'] as $index => $itemData) {
+                $existingItem = ! empty($itemData['item_id'])
+                    ? $currentItems->get((int) $itemData['item_id'])
+                    : null;
+                $isMenu = $itemData['type'] === 'menu';
+                $isPackage = $itemData['type'] === 'package';
+                $sellable = $isMenu
+                    ? $menus->get((int) $itemData['id'])
+                    : ($isPackage ? $packages->get((int) $itemData['id']) : null);
+                $sameCatalogEntry = $existingItem !== null
+                    && (($isMenu && (int) $existingItem->menu_id === (int) ($itemData['id'] ?? 0))
+                        || ($isPackage && (int) $existingItem->package_id === (int) ($itemData['id'] ?? 0)));
+
+                if (($isMenu || $isPackage) && (! $sellable || (! $sellable->is_active && ! $sameCatalogEntry))) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.id" => 'Menu atau paket yang dipilih tidak tersedia. Silakan muat ulang halaman.',
+                    ]);
+                }
+
+                $selectedMenuNames = $isPackage && ! empty($itemData['menu_options'])
+                    ? $itemData['menu_options']
+                    : null;
+
+                if ($isPackage && $selectedMenuNames !== null) {
+                    $availableMenuOptions = $sellable->menu_options;
+
+                    if ($sameCatalogEntry) {
+                        $availableMenuOptions = array_merge(
+                            $availableMenuOptions,
+                            $existingItem->selected_menu_names ?? []
+                        );
+                    }
+
+                    foreach ($selectedMenuNames as $selectedMenuName) {
+                        if (! in_array($selectedMenuName, $availableMenuOptions, true)) {
+                            throw ValidationException::withMessages([
+                                "items.{$index}.menu_options" => 'Pilihan menu paket sudah berubah. Silakan muat ulang halaman.',
+                            ]);
+                        }
+                    }
+                }
+
+                $quantity = (int) $itemData['qty'];
+                $unitPrice = (int) $itemData['unit_price'];
+                $subtotal = $unitPrice * $quantity;
+                $total += $subtotal;
+                $attributes = [
+                    'menu_id' => $isMenu ? $sellable->id : null,
+                    'package_id' => $isPackage ? $sellable->id : null,
+                    'item_name' => $itemData['item_name'],
+                    'item_description' => $itemData['item_description'] ?? null,
+                    'unit_price' => $unitPrice,
+                    'quantity' => $quantity,
+                    'subtotal' => $subtotal,
+                    'service_label' => $itemData['service_label'] ?? null,
+                    'service_date' => $itemData['service_date'] ?? null,
+                    'service_time' => $itemData['service_time'] ?? null,
+                    'selected_menu_names' => $selectedMenuNames,
+                ];
+
+                if ($existingItem !== null) {
+                    $existingItem->update($attributes);
+                    $retainedItemIds[] = $existingItem->id;
+                } else {
+                    $newItem = $order->items()->create($attributes);
+                    $retainedItemIds[] = $newItem->id;
+                }
+            }
+
+            $order->items()->whereNotIn('id', $retainedItemIds)->delete();
+            $order->update([
+                'customer_id' => $validated['customer_id'],
+                'source' => $validated['source'],
+                'order_date' => $validated['order_date'],
+                'event_date' => $validated['event_date'],
+                'event_end_date' => $validated['event_end_date'] ?? null,
+                'event_location' => $validated['event_location'],
+                'event_schedule' => $validated['event_schedule'] ?? null,
+                'participant_count' => $validated['participant_count'] ?? null,
+                'status' => $validated['status'],
+                'notes' => $validated['notes'] ?? null,
+                'payment_notes' => $validated['payment_notes'] ?? null,
+                'total_amount' => $total,
+            ]);
+        });
 
         return redirect()->route('orders.index')
             ->with('success', "Pesanan {$order->order_number} berhasil diperbarui.");

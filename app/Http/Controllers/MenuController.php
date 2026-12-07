@@ -64,6 +64,12 @@ class MenuController extends Controller
         $validated['is_active'] = $request->boolean('is_active');
         $menu->update($validated);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'menu' => $menu->only(['id', 'name', 'category', 'price']),
+            ]);
+        }
+
         return redirect()->route('menus.index', ['tab' => 'menu'])
             ->with('success', "Menu '{$menu->name}' berhasil diperbarui.");
     }
@@ -104,6 +110,18 @@ class MenuController extends Controller
 
         $validated['is_active'] = $request->boolean('is_active');
         $package->update($validated);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'package' => [
+                    'id' => $package->id,
+                    'name' => $package->name,
+                    'description' => $package->description,
+                    'price' => $package->price,
+                    'menu_options' => $package->menu_options,
+                ],
+            ]);
+        }
 
         return redirect()->route('menus.index', ['tab' => 'package'])
             ->with('success', "Paket Catering '{$package->name}' berhasil diperbarui.");

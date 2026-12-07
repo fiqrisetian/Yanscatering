@@ -146,10 +146,12 @@
                     <span class="w-6 h-6 rounded-full bg-orange-100 text-orange-700 text-xs font-bold grid place-items-center">3</span>
                     Rincian Item Menu / Paket Catering
                 </h2>
-                <button type="button" id="addItemBtn" class="text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100 flex items-center gap-1">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Tambah Item Menu / Paket
-                </button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="addItemBtn" class="text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100 flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Tambah Item Menu / Paket
+                    </button>
+                </div>
             </div>
             <div class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900">
                 <p class="font-semibold">Satu item untuk satu menu/paket, tanggal, dan jam sajian.</p>
@@ -163,10 +165,6 @@
                             <span class="item-number rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">Item 1</span>
                             <span class="text-xs text-stone-500">Menu dan jadwal sajian</span>
                         </div>
-                        <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
-                            Hapus
-                        </button>
                     </div>
 
                     <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -179,14 +177,22 @@
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-stone-600">Pilih menu / paket</label>
-                            <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
-                                <option value="">-- Pilih menu --</option>
-                                @foreach ($menus as $m)
-                                    <option value="{{ $m->id }}" data-price="{{ $m->price }}" data-type="menu">
-                                        {{ $m->name }} (Rp {{ number_format($m->price, 0, ',', '.') }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            <div class="flex gap-2">
+                                <select class="item-id-select min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                                    <option value="">-- Pilih menu --</option>
+                                    @foreach ($menus as $m)
+                                        <option value="{{ $m->id }}" data-price="{{ $m->price }}" data-type="menu">
+                                            {{ $m->name }} (Rp {{ number_format($m->price, 0, ',', '.') }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <button type="button" class="edit-menu-btn hidden shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+                                    Edit Menu
+                                </button>
+                                <button type="button" class="edit-package-btn hidden shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+                                    Edit Paket
+                                </button>
+                            </div>
                             <input type="hidden" name="items[0][type]" value="menu" class="hidden-item-type">
                             <input type="hidden" name="items[0][id]" value="" class="hidden-item-id">
                         </div>
@@ -226,7 +232,19 @@
                             <span class="item-subtotal text-base font-bold text-orange-800">Rp 0</span>
                         </div>
                     </div>
+                    <div class="mt-3 flex justify-end">
+                        <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
+                            Hapus
+                        </button>
+                    </div>
                 </article>
+            </div>
+
+            <div class="flex justify-start border-t border-stone-100 pt-4">
+                <button type="button" id="addAnotherItemBtn" class="text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100">
+                    + Tambah Item Menu / Paket
+                </button>
             </div>
 
             <div class="flex justify-end border-t border-stone-100 pt-4">
@@ -292,6 +310,60 @@
             </button>
         </div>
     </form>
+
+    <dialog id="editMenuDialog" data-update-url="{{ route('menus.update', ['menu' => '__MENU_ID__']) }}" class="w-full max-w-md rounded-xl border border-stone-200 p-0 shadow-xl backdrop:bg-stone-900/40">
+        <form id="editMenuForm" class="space-y-4 p-5">
+            <div>
+                <h2 class="text-lg font-bold text-stone-900">Edit Menu</h2>
+                <p class="mt-1 text-sm text-stone-500">Perubahan disimpan ke daftar menu tanpa menghapus item lain di form ini.</p>
+            </div>
+            <div>
+                <label for="editMenuName" class="mb-1 block text-xs font-semibold text-stone-600">Nama menu <span class="text-red-500">*</span></label>
+                <input id="editMenuName" name="name" type="text" maxlength="255" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
+            </div>
+            <div>
+                <label for="editMenuCategory" class="mb-1 block text-xs font-semibold text-stone-600">Kategori</label>
+                <input id="editMenuCategory" name="category" type="text" maxlength="100" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
+            </div>
+            <div>
+                <label for="editMenuPrice" class="mb-1 block text-xs font-semibold text-stone-600">Harga satuan (Rp) <span class="text-red-500">*</span></label>
+                <input id="editMenuPrice" name="price" type="number" min="0" step="1" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
+            </div>
+            <input type="hidden" name="is_active" value="1">
+            <p id="editMenuFeedback" class="hidden text-sm text-red-600" role="status"></p>
+            <div class="flex justify-end gap-2 border-t border-stone-100 pt-4">
+                <button type="button" id="cancelEditMenuBtn" class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Batal</button>
+                <button type="submit" id="saveEditedMenuBtn" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">Simpan Perubahan</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="editPackageDialog" data-update-url="{{ route('packages.update', ['package' => '__PACKAGE_ID__']) }}" class="w-full max-w-md rounded-xl border border-stone-200 p-0 shadow-xl backdrop:bg-stone-900/40">
+        <form id="editPackageForm" class="space-y-4 p-5">
+            <div>
+                <h2 class="text-lg font-bold text-stone-900">Edit Paket Catering</h2>
+                <p class="mt-1 text-sm text-stone-500">Pilihan menu yang masih ada akan tetap tercentang setelah perubahan disimpan.</p>
+            </div>
+            <div>
+                <label for="editPackageName" class="mb-1 block text-xs font-semibold text-stone-600">Nama paket <span class="text-red-500">*</span></label>
+                <input id="editPackageName" name="name" type="text" maxlength="255" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
+            </div>
+            <div>
+                <label for="editPackageDescription" class="mb-1 block text-xs font-semibold text-stone-600">Isi paket (satu pilihan per baris)</label>
+                <textarea id="editPackageDescription" name="description" rows="5" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"></textarea>
+            </div>
+            <div>
+                <label for="editPackagePrice" class="mb-1 block text-xs font-semibold text-stone-600">Harga paket (Rp) <span class="text-red-500">*</span></label>
+                <input id="editPackagePrice" name="price" type="number" min="0" step="1" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
+            </div>
+            <input type="hidden" name="is_active" value="1">
+            <p id="editPackageFeedback" class="hidden text-sm text-red-600" role="status"></p>
+            <div class="flex justify-end gap-2 border-t border-stone-100 pt-4">
+                <button type="button" id="cancelEditPackageBtn" class="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Batal</button>
+                <button type="submit" id="saveEditedPackageBtn" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">Simpan Perubahan</button>
+            </div>
+        </form>
+    </dialog>
 </div>
 
 {{-- Data JSON untuk dynamic selection --}}
@@ -331,6 +403,7 @@
     let rowIndex = 0;
     const itemsBody = document.getElementById('itemsBody');
     const addItemBtn = document.getElementById('addItemBtn');
+    const addAnotherItemBtn = document.getElementById('addAnotherItemBtn');
     let grandTotal = 0;
 
     function formatRp(n) {
@@ -368,6 +441,12 @@
         const packageId = row.querySelector('.item-id-select').value;
         container.replaceChildren();
 
+        const packageKey = `${type}:${packageId}`;
+        if (row.dataset.packageMenuKey !== packageKey) {
+            row.dataset.packageMenuKey = packageKey;
+            row.selectedMenuOptionOrder = [];
+        }
+
         if (type !== 'package') {
             container.classList.add('hidden');
             return;
@@ -396,21 +475,50 @@
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
-            checkbox.name = `items[${index}][menu_options][]`;
             checkbox.value = menuOption;
+            checkbox.checked = row.selectedMenuOptionOrder.includes(menuOption);
             checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
 
             const name = document.createElement('span');
             name.textContent = menuOption;
 
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    if (!row.selectedMenuOptionOrder.includes(menuOption)) {
+                        row.selectedMenuOptionOrder.push(menuOption);
+                    }
+                } else {
+                    row.selectedMenuOptionOrder = row.selectedMenuOptionOrder.filter(option => option !== menuOption);
+                }
+
+                syncPackageMenuOptionOrder(row, index, container);
+            });
+
             label.append(checkbox, name);
             container.appendChild(label);
+        });
+
+        syncPackageMenuOptionOrder(row, index, container);
+    }
+
+    function syncPackageMenuOptionOrder(row, index, container) {
+        container.querySelectorAll('.selected-menu-option-order').forEach(input => input.remove());
+
+        row.selectedMenuOptionOrder.forEach(menuOption => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = `items[${index}][menu_options][]`;
+            input.value = menuOption;
+            input.className = 'selected-menu-option-order';
+            container.appendChild(input);
         });
     }
 
     function bindRowEvents(row, idx) {
         const typeSelect = row.querySelector('.item-type-select');
         const idSelect = row.querySelector('.item-id-select');
+        const editMenuButton = row.querySelector('.edit-menu-btn');
+        const editPackageButton = row.querySelector('.edit-package-btn');
         const hiddenType = row.querySelector('.hidden-item-type');
         const hiddenId = row.querySelector('.hidden-item-id');
         const priceInput = row.querySelector('.item-price');
@@ -421,6 +529,8 @@
             const type = typeSelect.value;
             hiddenType.value = type;
             populateOptions(idSelect, type);
+            editMenuButton.classList.add('hidden');
+            editPackageButton.classList.add('hidden');
             renderPackageMenuOptions(row, idx);
             priceInput.value = 0;
             calculateTotal();
@@ -435,9 +545,14 @@
                 hiddenId.value = '';
                 priceInput.value = 0;
             }
+            editMenuButton.classList.toggle('hidden', typeSelect.value !== 'menu' || !idSelect.value);
+            editPackageButton.classList.toggle('hidden', typeSelect.value !== 'package' || !idSelect.value);
             renderPackageMenuOptions(row, idx);
             calculateTotal();
         });
+
+        editMenuButton.addEventListener('click', () => openMenuEditor(row));
+        editPackageButton.addEventListener('click', () => openPackageEditor(row));
 
         qtyInput.addEventListener('input', calculateTotal);
 
@@ -462,7 +577,7 @@
         });
     }
 
-    addItemBtn.addEventListener('click', () => {
+    function addItem(menuId = null) {
         rowIndex++;
         const newRow = document.createElement('article');
         newRow.className = 'item-row rounded-xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5';
@@ -473,10 +588,6 @@
                     <span class="item-number rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">Item ${rowIndex + 1}</span>
                     <span class="text-xs text-stone-500">Menu dan jadwal sajian</span>
                 </div>
-                <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
-                    Hapus
-                </button>
             </div>
             <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
@@ -488,9 +599,17 @@
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-semibold text-stone-600">Pilih menu / paket</label>
-                    <select class="item-id-select w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
-                        <option value="">-- Pilih menu --</option>
-                    </select>
+                    <div class="flex gap-2">
+                        <select class="item-id-select min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                            <option value="">-- Pilih menu --</option>
+                        </select>
+                        <button type="button" class="edit-menu-btn hidden shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+                            Edit Menu
+                        </button>
+                        <button type="button" class="edit-package-btn hidden shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50">
+                            Edit Paket
+                        </button>
+                    </div>
                     <input type="hidden" name="items[${rowIndex}][type]" value="menu" class="hidden-item-type">
                     <input type="hidden" name="items[${rowIndex}][id]" value="" class="hidden-item-id">
                 </div>
@@ -528,12 +647,196 @@
                     <span class="item-subtotal text-base font-bold text-orange-800">Rp 0</span>
                 </div>
             </div>
+            <div class="mt-3 flex justify-end">
+                <button type="button" class="remove-item-btn inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Hapus item">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 7h12m-10 0V5h8v2m-9 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
+                    Hapus
+                </button>
+            </div>
         `;
         itemsBody.appendChild(newRow);
         populateOptions(newRow.querySelector('.item-id-select'), 'menu');
         bindRowEvents(newRow, rowIndex);
         updateItemNumbers();
-    });
+
+        if (menuId !== null) {
+            const menuSelect = newRow.querySelector('.item-id-select');
+            menuSelect.value = String(menuId);
+            menuSelect.dispatchEvent(new Event('change'));
+        }
+    }
+
+    addItemBtn.addEventListener('click', () => addItem());
+    addAnotherItemBtn.addEventListener('click', () => addItem());
+
+    const editMenuDialog = document.getElementById('editMenuDialog');
+    const editMenuForm = document.getElementById('editMenuForm');
+    const editMenuFeedback = document.getElementById('editMenuFeedback');
+    const saveEditedMenuBtn = document.getElementById('saveEditedMenuBtn');
+    const editPackageDialog = document.getElementById('editPackageDialog');
+    const editPackageForm = document.getElementById('editPackageForm');
+    const editPackageFeedback = document.getElementById('editPackageFeedback');
+    const saveEditedPackageBtn = document.getElementById('saveEditedPackageBtn');
+    let editingMenuId = null;
+    let editingPackageId = null;
+
+    function openMenuEditor(row) {
+        editingMenuId = row.querySelector('.item-id-select').value;
+        const selectedMenu = menus.find(menu => String(menu.id) === editingMenuId);
+
+        if (!selectedMenu) {
+            return;
+        }
+
+        document.getElementById('editMenuName').value = selectedMenu.name;
+        document.getElementById('editMenuCategory').value = selectedMenu.category || '';
+        document.getElementById('editMenuPrice').value = selectedMenu.price;
+        editMenuFeedback.textContent = '';
+        editMenuFeedback.classList.add('hidden');
+        editMenuDialog.showModal();
+        document.getElementById('editMenuName').focus();
+    }
+
+    function updateMenuInForm(updatedMenu) {
+        const menuIndex = menus.findIndex(menu => String(menu.id) === String(updatedMenu.id));
+        menus[menuIndex] = { ...menus[menuIndex], ...updatedMenu };
+
+        document.querySelectorAll('.item-row').forEach(row => {
+            if (row.querySelector('.item-type-select').value !== 'menu') {
+                return;
+            }
+
+            const menuSelect = row.querySelector('.item-id-select');
+            const option = Array.from(menuSelect.options)
+                .find(item => item.value === String(updatedMenu.id));
+
+            if (!option) {
+                return;
+            }
+
+            option.dataset.price = updatedMenu.price;
+            option.textContent = `${updatedMenu.name} (${formatRp(updatedMenu.price)})`;
+
+            if (menuSelect.value === String(updatedMenu.id)) {
+                row.querySelector('.item-price').value = updatedMenu.price;
+            }
+        });
+
+        calculateTotal();
+    }
+
+    function openPackageEditor(row) {
+        editingPackageId = row.querySelector('.item-id-select').value;
+        const selectedPackage = packages.find(item => String(item.id) === editingPackageId);
+
+        if (!selectedPackage) {
+            return;
+        }
+
+        document.getElementById('editPackageName').value = selectedPackage.name;
+        document.getElementById('editPackageDescription').value = selectedPackage.description || '';
+        document.getElementById('editPackagePrice').value = selectedPackage.price;
+        editPackageFeedback.textContent = '';
+        editPackageFeedback.classList.add('hidden');
+        editPackageDialog.showModal();
+        document.getElementById('editPackageName').focus();
+    }
+
+    function updatePackageInForm(updatedPackage) {
+        const packageIndex = packages.findIndex(item => String(item.id) === String(updatedPackage.id));
+        packages[packageIndex] = { ...packages[packageIndex], ...updatedPackage };
+
+        document.querySelectorAll('.item-row').forEach((row, index) => {
+            if (row.querySelector('.item-type-select').value !== 'package') {
+                return;
+            }
+
+            const packageSelect = row.querySelector('.item-id-select');
+            const option = Array.from(packageSelect.options)
+                .find(item => item.value === String(updatedPackage.id));
+
+            if (!option) {
+                return;
+            }
+
+            option.dataset.price = updatedPackage.price;
+            option.textContent = `${updatedPackage.name} (${formatRp(updatedPackage.price)})`;
+
+            if (packageSelect.value === String(updatedPackage.id)) {
+                row.querySelector('.item-price').value = updatedPackage.price;
+                row.selectedMenuOptionOrder = row.selectedMenuOptionOrder
+                    .filter(menuOption => updatedPackage.menu_options.includes(menuOption));
+                renderPackageMenuOptions(row, index);
+            }
+        });
+
+        calculateTotal();
+    }
+
+    async function saveCatalogEdit(event, form, dialog, feedback, saveButton, itemId, placeholder, responseKey, updateForm) {
+        event.preventDefault();
+        feedback.textContent = '';
+        feedback.classList.add('hidden');
+        saveButton.disabled = true;
+
+        try {
+            const formData = new FormData(form);
+            formData.append('_method', 'PUT');
+            const updateUrl = dialog.dataset.updateUrl.replace(placeholder, encodeURIComponent(itemId));
+            const response = await fetch(updateUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: formData,
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+                feedback.textContent = Object.values(result.errors || {})
+                    .map(messages => messages.join(' '))
+                    .join(' ') || 'Perubahan gagal disimpan. Periksa isian dan coba lagi.';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            updateForm(result[responseKey]);
+            dialog.close();
+        } catch (error) {
+            feedback.textContent = 'Perubahan tidak dapat disimpan. Periksa koneksi dan coba lagi.';
+            feedback.classList.remove('hidden');
+        } finally {
+            saveButton.disabled = false;
+        }
+    }
+
+    document.getElementById('cancelEditMenuBtn').addEventListener('click', () => editMenuDialog.close());
+    document.getElementById('cancelEditPackageBtn').addEventListener('click', () => editPackageDialog.close());
+
+    editMenuForm.addEventListener('submit', event => saveCatalogEdit(
+        event,
+        editMenuForm,
+        editMenuDialog,
+        editMenuFeedback,
+        saveEditedMenuBtn,
+        editingMenuId,
+        '__MENU_ID__',
+        'menu',
+        updateMenuInForm,
+    ));
+
+    editPackageForm.addEventListener('submit', event => saveCatalogEdit(
+        event,
+        editPackageForm,
+        editPackageDialog,
+        editPackageFeedback,
+        saveEditedPackageBtn,
+        editingPackageId,
+        '__PACKAGE_ID__',
+        'package',
+        updatePackageInForm,
+    ));
 
     // Quick DP buttons
     document.getElementById('btnDp30').addEventListener('click', () => {

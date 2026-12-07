@@ -27,7 +27,7 @@ class DashboardController extends Controller
         $period = $this->selectedPeriod($request);
         [$start, $end, $prevStart, $prevEnd] = $this->range($period);
 
-        $between = fn ($q, Carbon $a, Carbon $b, string $col = 'order_date') => $q->whereBetween($col, [$a->toDateString(), $b->toDateString()]);
+        $between = fn ($q, Carbon $a, Carbon $b, string $col = 'event_date') => $q->whereBetween($col, [$a->toDateString(), $b->toDateString()]);
 
         // ---- Kartu ringkasan -------------------------------------------------
         $periodOrders = fn () => $between(Order::active(), $start, $end);
@@ -35,7 +35,10 @@ class DashboardController extends Controller
         $orderCount = $periodOrders()->count();
         $prevCount = $between(Order::active(), $prevStart, $prevEnd)->count();
         $orderValue = (int) $periodOrders()->sum('total_amount');
-        $periodPayments = $between(Payment::query(), $start, $end, 'paid_at')->get(['paid_at', 'amount']);
+        $periodPayments = Payment::query()
+            ->whereHas('order', fn ($query) => $between($query, $start, $end))
+            ->with('order:id,event_date')
+            ->get(['id', 'order_id', 'paid_at', 'amount']);
         $received = (int) $periodPayments->sum('amount');
         $monthlyIncome = $this->monthlyIncomeSummary($periodPayments, $start, $end);
 
@@ -71,11 +74,16 @@ class DashboardController extends Controller
         // ---- Grafik 6 bulan terakhir ----------------------------------------
         $months = collect(range(5, 0))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i));
         $from = $months->first()->toDateString();
+        $chartEnd = $months->last()->copy()->endOfMonth()->toDateString();
 
-        $valueByMonth = Order::active()->where('order_date', '>=', $from)->get(['order_date', 'total_amount'])
-            ->groupBy(fn ($o) => $o->order_date->format('Y-m'))->map->sum('total_amount');
-        $paidByMonth = Payment::where('paid_at', '>=', $from)->get(['paid_at', 'amount'])
-            ->groupBy(fn ($p) => $p->paid_at->format('Y-m'))->map->sum('amount');
+        $valueByMonth = Order::active()->whereBetween('event_date', [$from, $chartEnd])->get(['event_date', 'total_amount'])
+            ->groupBy(fn ($o) => $o->event_date->format('Y-m'))->map->sum('total_amount');
+        $paidByMonth = Payment::query()
+            ->whereHas('order', fn ($query) => $query->whereBetween('event_date', [$from, $chartEnd]))
+            ->with('order:id,event_date')
+            ->get(['id', 'order_id', 'amount'])
+            ->groupBy(fn ($payment) => $payment->order->event_date->format('Y-m'))
+            ->map->sum('amount');
 
         $chart = [
             'labels' => $months->map(fn ($m) => self::MONTHS[$m->month - 1])->all(),
@@ -131,10 +139,12 @@ class DashboardController extends Controller
         $period = $this->selectedPeriod($request);
         [$start, $end] = $this->range($period);
 
-        $payments = Payment::whereBetween('paid_at', [$start->toDateString(), $end->toDateString()])
-            ->get(['paid_at', 'amount']);
+        $payments = Payment::query()
+            ->whereHas('order', fn ($query) => $query->whereBetween('event_date', [$start->toDateString(), $end->toDateString()]))
+            ->with('order:id,event_date')
+            ->get(['id', 'order_id', 'paid_at', 'amount']);
         $monthlyIncome = $this->monthlyIncomeSummary($payments, $start, $end);
-        $filename = "laporan-pendapatan-bulanan-{$start->toDateString()}-sd-{$end->toDateString()}.csv";
+        $filename = "laporan-pendapatan-bulan-acara-{$start->toDateString()}-sd-{$end->toDateString()}.csv";
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -144,7 +154,7 @@ class DashboardController extends Controller
         $callback = function () use ($monthlyIncome) {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['Bulan', 'Jumlah Transaksi', 'Total Uang Diterima (Rp)'], ';', '"', '\\');
+            fputcsv($handle, ['Bulan Acara', 'Jumlah Pembayaran', 'Total Uang Diterima (Rp)'], ';', '"', '\\');
 
             foreach ($monthlyIncome as $month) {
                 fputcsv($handle, [
@@ -155,7 +165,7 @@ class DashboardController extends Controller
             }
 
             fputcsv($handle, [
-                'TOTAL PERIODE',
+                'TOTAL PERIODE ACARA',
                 array_sum(array_column($monthlyIncome, 'transaction_count')),
                 array_sum(array_column($monthlyIncome, 'total_amount')),
             ], ';', '"', '\\');
@@ -220,7 +230,7 @@ class DashboardController extends Controller
         }
 
         foreach ($payments as $payment) {
-            $monthKey = $payment->paid_at->format('Y-m');
+            $monthKey = $payment->order->event_date->format('Y-m');
             if (isset($summary[$monthKey])) {
                 $summary[$monthKey]['transaction_count']++;
                 $summary[$monthKey]['total_amount'] += $payment->amount;

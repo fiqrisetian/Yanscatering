@@ -138,9 +138,7 @@
                 <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}">
             </div>
             
-            <span style="display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #ea580c; background: #fff7ed; padding: 0.25rem 0.75rem; border-radius: 999px; border: 1px solid #ffedd5;">
-                {{ config('app.name') }}
-            </span>
+            
 
             <h1 style="margin: 0.65rem 0 0.25rem; font-size: 1.5rem; font-weight: 700; color: #1c1917; letter-spacing: -0.02em;">
                 Masuk Admin
@@ -166,7 +164,7 @@
                        value="{{ old('email') }}" 
                        required 
                        autofocus
-                       placeholder="admin@yanscatering.com"
+                       placeholder="......@....."
                        class="custom-input">
             </div>
             @error('email') 

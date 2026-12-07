@@ -69,7 +69,7 @@
     </div>
 
     <div class="rounded-xl bg-white border border-stone-200 p-5 shadow-xs">
-        <div class="text-sm font-medium text-stone-500">Uang Diterima</div>
+        <div class="text-sm font-medium text-stone-500">Uang Diterima untuk Acara</div>
         <div class="text-2xl font-bold mt-1 text-emerald-600">{{ $rp($stats['received']) }}</div>
         <div class="text-xs mt-1 font-medium text-emerald-700">{{ $stats['collection_rate'] }}% dari nilai tagihan</div>
     </div>
@@ -84,8 +84,8 @@
 <section id="rekap-bulanan" class="mb-6 rounded-xl bg-white border border-stone-200 p-5 shadow-xs">
     <div class="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3">
         <div>
-            <h2 class="font-bold text-stone-900 text-lg">Rekap Penerimaan Bulanan</h2>
-            <p class="text-xs text-stone-500">Pembayaran diterima berdasarkan periode {{ $periods[$period] }}.</p>
+            <h2 class="font-bold text-stone-900 text-lg">Rekap Pembayaran per Bulan Acara</h2>
+            <p class="text-xs text-stone-500">Pembayaran dikelompokkan menurut tanggal mulai acara pada periode {{ $periods[$period] }}.</p>
         </div>
         <a href="{{ route('dashboard.monthly-export', ['periode' => $period]) }}" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
             Unduh Rekap Excel/CSV
@@ -96,8 +96,8 @@
         <table class="w-full min-w-[520px] text-sm">
             <thead class="border-b border-stone-200 bg-stone-50 text-left text-xs font-semibold text-stone-500">
                 <tr>
-                    <th class="px-4 py-3">Bulan</th>
-                    <th class="px-4 py-3 text-center">Jumlah Transaksi</th>
+                    <th class="px-4 py-3">Bulan Acara</th>
+                    <th class="px-4 py-3 text-center">Jumlah Pembayaran</th>
                     <th class="px-4 py-3 text-right">Uang Diterima</th>
                 </tr>
             </thead>
@@ -105,7 +105,7 @@
                 @forelse ($monthlyIncome as $month)
                     <tr>
                         <td class="px-4 py-3 font-semibold text-stone-800">{{ $month['month_label'] }}</td>
-                        <td class="px-4 py-3 text-center text-stone-600">{{ number_format($month['transaction_count']) }} transaksi</td>
+                        <td class="px-4 py-3 text-center text-stone-600">{{ number_format($month['transaction_count']) }} pembayaran</td>
                         <td class="px-4 py-3 text-right font-bold text-emerald-700">{{ $rp($month['total_amount']) }}</td>
                     </tr>
                 @empty
@@ -116,7 +116,7 @@
             </tbody>
             <tfoot class="border-t-2 border-stone-200 bg-stone-50">
                 <tr>
-                    <th colspan="2" class="px-4 py-3 text-left font-bold text-stone-700">Total uang diterima dalam periode</th>
+                    <th colspan="2" class="px-4 py-3 text-left font-bold text-stone-700">Total uang diterima untuk acara periode ini</th>
                     <th class="px-4 py-3 text-right font-bold text-emerald-700">{{ $rp($stats['received']) }}</th>
                 </tr>
             </tfoot>
@@ -183,8 +183,8 @@
 {{-- Grafik & Sumber Pesanan --}}
 <section class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
     <div class="xl:col-span-2 rounded-xl bg-white border border-stone-200 p-5 shadow-xs">
-        <h2 class="font-bold text-stone-900">Nilai Pesanan vs Uang Diterima</h2>
-        <p class="text-xs text-stone-500 mb-3">6 bulan terakhir, dalam juta rupiah</p>
+        <h2 class="font-bold text-stone-900">Nilai Pesanan vs Uang Diterima per Bulan Acara</h2>
+        <p class="text-xs text-stone-500 mb-3">Dikelompokkan berdasarkan tanggal mulai acara · 6 bulan terakhir, dalam juta rupiah</p>
         <div class="h-64"><canvas id="cRev"></canvas></div>
     </div>
     <div class="rounded-xl bg-white border border-stone-200 p-5 shadow-xs">
@@ -367,7 +367,7 @@
             labels: chart.labels,
             datasets: [
                 { label: 'Nilai pesanan', data: chart.value, backgroundColor: '#fdba74', borderRadius: 4 },
-                { label: 'Uang diterima', data: chart.received, backgroundColor: '#ea580c', borderRadius: 4 },
+                { label: 'Uang diterima untuk acara', data: chart.received, backgroundColor: '#ea580c', borderRadius: 4 },
             ],
         },
         options: {

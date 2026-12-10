@@ -202,8 +202,8 @@
 </div>
 
 {{-- Modal Tambah Paket --}}
-<div id="modalAddPackage" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-xl max-h-[90vh] max-w-2xl w-full overflow-y-auto p-6 shadow-xl">
+<div id="modalAddPackage" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 hidden">
+    <div class="mx-auto my-4 w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
         <div class="flex justify-between items-center mb-4">
             <h3 class="font-bold text-stone-900 text-base">Tambah Paket Catering</h3>
             <button type="button" onclick="document.getElementById('modalAddPackage').classList.add('hidden')" class="text-stone-400 hover:text-stone-700">&times;</button>
@@ -277,8 +277,8 @@
 </div>
 
 {{-- Modal Edit Paket --}}
-<div id="modalEditPackage" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-xl max-h-[90vh] max-w-2xl w-full overflow-y-auto p-6 shadow-xl">
+<div id="modalEditPackage" class="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4 hidden">
+    <div class="mx-auto my-4 w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl">
         <div class="flex justify-between items-center mb-4">
             <h3 class="font-bold text-stone-900 text-base">Edit Paket Catering</h3>
             <button type="button" onclick="document.getElementById('modalEditPackage').classList.add('hidden')" class="text-stone-400 hover:text-stone-700">&times;</button>

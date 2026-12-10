@@ -12,6 +12,7 @@
     $nav = [
         ['label' => 'Dashboard', 'route' => 'dashboard', 'active' => 'dashboard*'],
         ['label' => 'Pesanan', 'route' => 'orders.index', 'active' => 'orders*'],
+        ['label' => 'Event Wedding', 'route' => 'weddings.index', 'active' => 'weddings*'],
         ['label' => 'Pelanggan', 'route' => 'customers.index', 'active' => 'customers*'],
         ['label' => 'Menu & Paket', 'route' => 'menus.index', 'active' => 'menus*'],
         ['label' => 'Pembayaran', 'route' => 'payments.index', 'active' => 'payments*'],
@@ -20,7 +21,7 @@
 @endphp
 <div id="overlay" class="fixed inset-0 z-30 bg-black/40 hidden lg:hidden"></div>
 
-<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform bg-white border-r border-stone-200 flex flex-col p-4 shadow-sm lg:shadow-none">
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto lg:translate-x-0 transition-transform bg-white border-r border-stone-200 flex flex-col p-4 shadow-sm lg:shadow-none">
     <div class="flex items-center gap-3 px-2 py-3 mb-4 border-b border-stone-100 pb-4">
     <img src="{{ asset('images/logo.webp') }}" 
          alt="Logo" 

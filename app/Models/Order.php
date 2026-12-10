@@ -3,12 +3,16 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
+    use HasFactory;
+
     public const SOURCES = [
         'datang_langsung' => 'Datang Langsung (Offline)',
         'telepon' => 'Telepon (Offline)',
@@ -61,6 +65,11 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function weddingEvent(): HasOne
+    {
+        return $this->hasOne(WeddingEvent::class);
     }
 
     public function scopeActive(Builder $q): Builder

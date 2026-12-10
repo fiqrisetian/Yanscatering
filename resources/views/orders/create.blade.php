@@ -1,21 +1,38 @@
 @extends('layouts.admin')
 
-@section('title', 'Input Pesanan Baru')
+@section('title', $isWedding ? 'Order Wedding Baru' : 'Input Pesanan Baru')
 
 @section('content')
 <div class="max-w-4xl mx-auto">
     <div class="mb-6 flex items-center justify-between">
         <div>
-            <h1 class="text-2xl font-bold text-stone-900">Input Pesanan Baru</h1>
-            <p class="text-sm text-stone-500">Formulir pemesanan catering cepat (diutamakan pesanan offline / datang langsung)</p>
+            <h1 class="text-2xl font-bold text-stone-900">{{ $isWedding ? 'Order Wedding Baru' : 'Input Pesanan Baru' }}</h1>
+            <p class="text-sm text-stone-500">{{ $isWedding ? 'Buat pesanan catering wedding, lalu atur leader divisi dan persiapannya.' : 'Formulir pemesanan catering cepat (diutamakan pesanan offline / datang langsung)' }}</p>
         </div>
-        <a href="{{ route('orders.index') }}" class="text-sm text-stone-600 hover:text-stone-900 flex items-center gap-1">
+        <a href="{{ route($isWedding ? 'weddings.index' : 'orders.index') }}" class="text-sm text-stone-600 hover:text-stone-900 flex items-center gap-1">
             &larr; Kembali ke daftar
         </a>
     </div>
 
     <form method="POST" action="{{ route('orders.store') }}" id="orderForm" enctype="multipart/form-data" class="space-y-6">
         @csrf
+        @if ($isWedding)
+            <input type="hidden" name="is_wedding" value="1">
+
+            <div class="rounded-xl border border-orange-200 bg-orange-50 p-5 shadow-xs">
+                <h2 class="mb-3 font-bold text-stone-900">Data pasangan</h2>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-700">Nama mempelai wanita <span class="text-red-500">*</span></label>
+                        <input type="text" name="bride_name" value="{{ old('bride_name') }}" maxlength="100" required class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-semibold text-stone-700">Nama mempelai pria <span class="text-red-500">*</span></label>
+                        <input type="text" name="groom_name" value="{{ old('groom_name') }}" maxlength="100" required class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm">
+                    </div>
+                </div>
+            </div>
+        @endif
 
         {{-- 1. Data Pelanggan --}}
         <div class="rounded-xl bg-white border border-stone-200 p-5 shadow-xs space-y-4">
@@ -100,7 +117,7 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-stone-600 mb-1">Tanggal Acara / Pengiriman <span class="text-red-500">*</span></label>
-                    <input type="date" name="event_date" value="{{ old('event_date', date('Y-m-d', strtotime('+3 days'))) }}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
+                    <input type="date" name="event_date" value="{{ old('event_date', date('Y-m-d', strtotime($isWedding ? '+30 days' : '+3 days'))) }}" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800" required>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-stone-600 mb-1">Tanggal Selesai Acara</label>

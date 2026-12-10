@@ -10,7 +10,9 @@ use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +130,7 @@ class OrderController extends Controller
         return $query;
     }
 
-    public function create()
+    public function create(Request $request): View
     {
         $customers = Customer::orderBy('name')->get();
         $menus = Menu::where('is_active', true)->orderBy('category')->orderBy('name')->get();
@@ -142,10 +144,11 @@ class OrderController extends Controller
             'packages' => $packages,
             'sources' => Order::SOURCES,
             'paymentMethods' => Payment::METHODS,
+            'isWedding' => $request->boolean('wedding'),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $this->normalizeSubmittedPackageMenuOptions($request);
 
@@ -156,6 +159,9 @@ class OrderController extends Controller
             'new_customer_phone' => 'nullable|string|max:30',
             'new_customer_type' => 'nullable|in:perorangan,instansi',
             'new_customer_address' => 'nullable|string',
+            'is_wedding' => ['nullable', 'boolean'],
+            'bride_name' => ['exclude_unless:is_wedding,1', 'required', 'string', 'max:100'],
+            'groom_name' => ['exclude_unless:is_wedding,1', 'required', 'string', 'max:100'],
 
             'source' => 'required|in:'.implode(',', array_keys(Order::SOURCES)),
             'order_date' => 'required|date',
@@ -286,6 +292,14 @@ class OrderController extends Controller
                     'total_amount' => 0,
                 ]);
 
+                if ($request->boolean('is_wedding')) {
+                    $weddingEvent = $order->weddingEvent()->create([
+                        'bride_name' => $validated['bride_name'],
+                        'groom_name' => $validated['groom_name'],
+                    ]);
+                    $weddingEvent->createInitialPreparationTasks($order);
+                }
+
                 // Create Items
                 $total = 0;
                 foreach ($validated['items'] as $itemData) {
@@ -377,6 +391,11 @@ class OrderController extends Controller
             if (! $transactionCommitted && $paymentProofPath !== null) {
                 Storage::disk('local')->delete($paymentProofPath);
             }
+        }
+
+        if ($request->boolean('is_wedding')) {
+            return redirect()->route('weddings.show', $order->weddingEvent)
+                ->with('success', "Order wedding {$order->order_number} berhasil dibuat. Silakan lengkapi leader divisi dan checklist persiapan.");
         }
 
         return redirect()->route('orders.show', $order)

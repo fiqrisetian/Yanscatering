@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\OrderSpreadsheetExport;
 use App\Models\Order;
 use App\Models\Payment;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -19,7 +21,8 @@ class ReportController extends Controller
 
         // Orders within range
         $ordersInRange = Order::active()
-            ->whereBetween('order_date', [$fromDate->toDateString(), $toDate->toDateString()])
+            ->whereDate('order_date', '>=', $fromDate->toDateString())
+            ->whereDate('order_date', '<=', $toDate->toDateString())
             ->with(['customer'])
             ->withSum('payments', 'amount')
             ->get();
@@ -28,7 +31,9 @@ class ReportController extends Controller
         $totalOrderValue = (int) $ordersInRange->sum('total_amount');
 
         // Payments received within range
-        $paymentsInRange = Payment::whereBetween('paid_at', [$fromDate->toDateString(), $toDate->toDateString()])->get();
+        $paymentsInRange = Payment::whereDate('paid_at', '>=', $fromDate->toDateString())
+            ->whereDate('paid_at', '<=', $toDate->toDateString())
+            ->get();
         $totalReceived = (int) $paymentsInRange->sum('amount');
 
         // Offline vs Online Analysis
@@ -93,52 +98,28 @@ class ReportController extends Controller
         ]);
     }
 
-    public function exportCsv(Request $request)
+    public function exportXlsx(Request $request, OrderSpreadsheetExport $spreadsheetExport): StreamedResponse
     {
-        $from = $request->string('from', now()->startOfMonth()->toDateString())->toString();
-        $to = $request->string('to', now()->endOfMonth()->toDateString())->toString();
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = $validated['from'] ?? now()->startOfMonth()->toDateString();
+        $to = $validated['to'] ?? now()->endOfMonth()->toDateString();
 
         $orders = Order::active()
-            ->whereBetween('order_date', [$from, $to])
-            ->with(['customer'])
+            ->whereDate('order_date', '>=', $from)
+            ->whereDate('order_date', '<=', $to)
+            ->with(['customer', 'items', 'payments'])
             ->withSum('payments', 'amount')
             ->orderBy('order_date')
+            ->orderBy('id')
             ->get();
 
-        $filename = "laporan-pesanan-catering-{$from}-sd-{$to}.csv";
-
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-
-        $callback = function () use ($orders) {
-            $handle = fopen('php://output', 'w');
-            // UTF-8 BOM
-            fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['No Pesanan', 'Pelanggan', 'Tipe Pelanggan', 'Kanal (Offline/Online)', 'Sumber', 'Tgl Pesan', 'Tgl Acara', 'Lokasi', 'Total Tagihan', 'Uang Diterima', 'Sisa Piutang', 'Status Pembayaran', 'Status Pesanan'], ';', '"', '\\');
-
-            foreach ($orders as $o) {
-                fputcsv($handle, [
-                    $o->order_number,
-                    $o->customer->name,
-                    ucfirst($o->customer->type),
-                    $o->channel,
-                    $o->source_label,
-                    $o->order_date->format('Y-m-d'),
-                    $o->event_date->format('Y-m-d'),
-                    $o->event_location,
-                    $o->total_amount,
-                    $o->paid_amount,
-                    $o->remaining_amount,
-                    $o->payment_status,
-                    Order::STATUSES[$o->status] ?? $o->status,
-                ], ';', '"', '\\');
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return $spreadsheetExport->download(
+            $orders,
+            "Periode tanggal pesanan: {$from} s/d {$to}",
+            "laporan-pesanan-catering-{$from}-sd-{$to}.xlsx",
+        );
     }
 }

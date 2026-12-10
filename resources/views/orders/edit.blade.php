@@ -201,9 +201,39 @@
                 <button type="button" id="addEditItem" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100">
                     + Tambah item
                 </button>
-                <div class="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-right">
-                    <span class="mr-3 text-sm font-semibold text-stone-600">Total pesanan</span>
-                    <span id="editOrderTotal" class="text-lg font-bold text-stone-900">Rp 0</span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+                <div>
+                    <label for="feeAmount" class="mb-1 block text-xs font-semibold text-stone-600">Potongan Fee (Rp)</label>
+                    <input type="number" name="fee_amount" id="feeAmount" value="{{ old('fee_amount', $order->fee_amount) }}" min="0" step="1" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <p class="mt-1 text-[11px] text-stone-400">Nominal ini mengurangi tagihan.</p>
+                </div>
+                <div>
+                    <label for="ongkirAmount" class="mb-1 block text-xs font-semibold text-stone-600">Tambahan Ongkir (Rp)</label>
+                    <input type="number" name="ongkir_amount" id="ongkirAmount" value="{{ old('ongkir_amount', $order->ongkir_amount) }}" min="0" step="1" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <p class="mt-1 text-[11px] text-stone-400">Nominal ini menambah tagihan.</p>
+                </div>
+            </div>
+
+            <div class="flex justify-end border-t border-stone-100 pt-4">
+                <div class="w-full space-y-1 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 sm:w-96">
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Subtotal item</span>
+                        <span id="editItemsSubtotal">Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Potongan fee</span>
+                        <span id="editFeeDeduction">- Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Ongkir</span>
+                        <span id="editOngkirAddition">+ Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 border-t border-stone-200 pt-2">
+                        <span class="text-sm font-semibold text-stone-600">Total pesanan</span>
+                        <span id="editOrderTotal" class="text-lg font-bold text-stone-900">Rp 0</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -230,16 +260,27 @@
     }
 
     function updateEditTotal() {
-        let total = 0;
+        let itemsSubtotal = 0;
 
         editItemsBody.querySelectorAll('.edit-item-row').forEach(row => {
             const price = Number(row.querySelector('.edit-item-price').value) || 0;
             const quantity = Number(row.querySelector('.edit-item-qty').value) || 0;
             const subtotal = price * quantity;
             row.querySelector('.edit-item-subtotal').textContent = editFormatRp(subtotal);
-            total += subtotal;
+            itemsSubtotal += subtotal;
         });
 
+        const feeInput = document.getElementById('feeAmount');
+        const feeAmount = Number(feeInput.value) || 0;
+        const ongkirAmount = Number(document.getElementById('ongkirAmount').value) || 0;
+        const total = itemsSubtotal - feeAmount + ongkirAmount;
+        feeInput.max = itemsSubtotal;
+        feeInput.setCustomValidity(feeAmount > itemsSubtotal
+            ? 'Potongan fee tidak boleh melebihi subtotal item.'
+            : '');
+        document.getElementById('editItemsSubtotal').textContent = editFormatRp(itemsSubtotal);
+        document.getElementById('editFeeDeduction').textContent = `- ${editFormatRp(feeAmount)}`;
+        document.getElementById('editOngkirAddition').textContent = `+ ${editFormatRp(ongkirAmount)}`;
         document.getElementById('editOrderTotal').textContent = editFormatRp(total);
     }
 
@@ -281,40 +322,66 @@
         }
 
         const originalPackageId = row.dataset.originalPackageId;
-        const options = [...(selectedPackage.menu_options || [])];
-        if (String(selectedPackage.id) === originalPackageId) {
-            JSON.parse(row.dataset.originalMenuOptions || '[]').forEach(option => {
-                if (!options.includes(option)) {
-                    options.push(option);
-                }
-            });
-        }
+        const configuredGroups = (selectedPackage.normalized_menu_groups || selectedPackage.menu_groups || [])
+            .filter(group => Array.isArray(group.menus) && group.menus.length > 0);
+        const originalOptions = String(selectedPackage.id) === originalPackageId
+            ? JSON.parse(row.dataset.originalMenuOptions || '[]')
+            : [];
+        const configuredOptions = configuredGroups.length > 0
+            ? configuredGroups.flatMap(group => group.menus)
+            : (selectedPackage.menu_options || []);
+        const extraOptions = originalOptions.filter(option => !configuredOptions.includes(option));
 
-        if (options.length === 0) {
+        if (configuredOptions.length === 0 && extraOptions.length === 0) {
             container.textContent = 'Paket ini belum memiliki pilihan menu.';
             return;
         }
 
+        const menuGroups = configuredGroups.length > 0
+            ? [...configuredGroups]
+            : [{ name: 'Pilihan Menu', percentage: null, menus: configuredOptions }];
+
+        if (configuredGroups.length > 0 && row.selectedMenuOptionOrder.length === 0) {
+            row.selectedMenuOptionOrder = configuredGroups.flatMap(group => group.menus);
+        }
+
+        if (extraOptions.length > 0) {
+            menuGroups.push({ name: 'Menu dari pilihan sebelumnya', percentage: null, menus: extraOptions });
+        }
+
         const heading = document.createElement('p');
         heading.className = 'mb-2 text-xs font-semibold text-stone-700';
-        heading.textContent = 'Pilihan menu paket:';
+        heading.textContent = 'Menu dalam paket (semua menu pada kelompok terisi otomatis):';
         container.appendChild(heading);
 
-        options.forEach(option => {
-            const label = document.createElement('label');
-            label.className = 'mb-2 mr-3 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700';
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.name = `items[${index}][menu_options][]`;
-            checkbox.value = option;
-            checkbox.checked = row.selectedMenuOptionOrder.includes(option);
-            checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
-            checkbox.addEventListener('change', () => {
-                row.selectedMenuOptionOrder = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
-                    .map(input => input.value);
+        menuGroups.forEach(group => {
+            const groupContainer = document.createElement('div');
+            groupContainer.className = 'mb-3 rounded-lg border border-orange-100 bg-white p-3';
+            const groupHeading = document.createElement('p');
+            groupHeading.className = 'mb-2 text-xs font-bold text-stone-700';
+            groupHeading.textContent = group.percentage === null
+                ? group.name
+                : `${group.name} (${group.percentage}%)`;
+            groupContainer.appendChild(groupHeading);
+
+            group.menus.forEach(option => {
+                const label = document.createElement('label');
+                label.className = 'mb-2 mr-3 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = `items[${index}][menu_options][]`;
+                checkbox.value = option;
+                checkbox.checked = row.selectedMenuOptionOrder.includes(option);
+                checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
+                checkbox.addEventListener('change', () => {
+                    row.selectedMenuOptionOrder = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
+                        .map(input => input.value);
+                });
+                label.append(checkbox, document.createTextNode(option));
+                groupContainer.appendChild(label);
             });
-            label.append(checkbox, document.createTextNode(option));
-            container.appendChild(label);
+
+            container.appendChild(groupContainer);
         });
     }
 
@@ -462,6 +529,8 @@
         updateEditTotal();
     });
 
+    document.getElementById('feeAmount').addEventListener('input', updateEditTotal);
+    document.getElementById('ongkirAmount').addEventListener('input', updateEditTotal);
     updateEditTotal();
 </script>
 @endsection

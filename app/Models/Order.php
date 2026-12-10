@@ -27,8 +27,8 @@ class Order extends Model
 
     protected $fillable = [
         'order_number', 'customer_id', 'source', 'order_date', 'event_date', 'event_end_date',
-        'event_location', 'event_schedule', 'participant_count', 'status', 'total_amount', 'notes',
-        'payment_notes',
+        'event_location', 'event_schedule', 'participant_count', 'status', 'total_amount',
+        'fee_amount', 'ongkir_amount', 'notes', 'payment_notes',
     ];
 
     protected $casts = [
@@ -37,6 +37,8 @@ class Order extends Model
         'event_end_date' => 'date',
         'participant_count' => 'integer',
         'total_amount' => 'integer',
+        'fee_amount' => 'integer',
+        'ongkir_amount' => 'integer',
     ];
 
     protected static function booted(): void

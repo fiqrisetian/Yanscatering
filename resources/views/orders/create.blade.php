@@ -247,10 +247,37 @@
                 </button>
             </div>
 
+            <div class="grid grid-cols-1 gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+                <div>
+                    <label for="feeAmount" class="mb-1 block text-xs font-semibold text-stone-600">Potongan Fee (Rp)</label>
+                    <input type="number" name="fee_amount" id="feeAmount" value="{{ old('fee_amount', 0) }}" min="0" step="1" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <p class="mt-1 text-[11px] text-stone-400">Nominal ini mengurangi tagihan. Isi 0 jika tidak ada potongan.</p>
+                </div>
+                <div>
+                    <label for="ongkirAmount" class="mb-1 block text-xs font-semibold text-stone-600">Tambahan Ongkir (Rp)</label>
+                    <input type="number" name="ongkir_amount" id="ongkirAmount" value="{{ old('ongkir_amount', 0) }}" min="0" step="1" class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800">
+                    <p class="mt-1 text-[11px] text-stone-400">Nominal ini menambah tagihan. Isi 0 jika tidak ada ongkir.</p>
+                </div>
+            </div>
+
             <div class="flex justify-end border-t border-stone-100 pt-4">
-                <div class="flex w-full items-center justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 sm:w-80">
-                    <span class="text-sm font-semibold text-stone-600">Total tagihan</span>
-                    <span class="text-xl font-bold text-stone-900" id="grandTotalDisplay">Rp 0</span>
+                <div class="w-full space-y-1 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 sm:w-96">
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Subtotal item</span>
+                        <span id="itemsSubtotalDisplay">Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Potongan fee</span>
+                        <span id="feeDeductionDisplay">- Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 text-xs text-stone-600">
+                        <span>Ongkir</span>
+                        <span id="ongkirAdditionDisplay">+ Rp 0</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 border-t border-stone-200 pt-2">
+                        <span class="text-sm font-semibold text-stone-600">Total tagihan</span>
+                        <span class="text-xl font-bold text-stone-900" id="grandTotalDisplay">Rp 0</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -338,7 +365,7 @@
         </form>
     </dialog>
 
-    <dialog id="editPackageDialog" data-update-url="{{ route('packages.update', ['package' => '__PACKAGE_ID__']) }}" class="w-full max-w-md rounded-xl border border-stone-200 p-0 shadow-xl backdrop:bg-stone-900/40">
+    <dialog id="editPackageDialog" data-update-url="{{ route('packages.update', ['package' => '__PACKAGE_ID__']) }}" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-stone-200 p-0 shadow-xl backdrop:bg-stone-900/40">
         <form id="editPackageForm" class="space-y-4 p-5">
             <div>
                 <h2 class="text-lg font-bold text-stone-900">Edit Paket Catering</h2>
@@ -349,8 +376,16 @@
                 <input id="editPackageName" name="name" type="text" maxlength="255" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800">
             </div>
             <div>
-                <label for="editPackageDescription" class="mb-1 block text-xs font-semibold text-stone-600">Isi paket (satu pilihan per baris)</label>
-                <textarea id="editPackageDescription" name="description" rows="5" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"></textarea>
+                <label for="editPackageDescription" class="mb-1 block text-xs font-semibold text-stone-600">Keterangan paket (opsional)</label>
+                <textarea id="editPackageDescription" name="description" rows="2" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"></textarea>
+            </div>
+            <div>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-stone-600">Kelompok menu paket</label>
+                    <button type="button" id="addEditPackageGroup" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100">+ Tambah Kelompok Menu</button>
+                </div>
+                <div id="editPackageGroups" class="space-y-3"></div>
+                <p class="mt-1 text-[11px] text-stone-500">Masukkan satu menu per baris dan persentase untuk setiap kelompok.</p>
             </div>
             <div>
                 <label for="editPackagePrice" class="mb-1 block text-xs font-semibold text-stone-600">Harga paket (Rp) <span class="text-red-500">*</span></label>
@@ -411,16 +446,31 @@
     }
 
     function calculateTotal() {
-        grandTotal = 0;
+        let itemsSubtotal = 0;
         document.querySelectorAll('.item-row').forEach(row => {
             const price = Number(row.querySelector('.item-price').value) || 0;
             const qty = Number(row.querySelector('.item-qty').value) || 0;
             const sub = price * qty;
             row.querySelector('.item-subtotal').textContent = formatRp(sub);
-            grandTotal += sub;
+            itemsSubtotal += sub;
         });
+
+        const feeInput = document.getElementById('feeAmount');
+        const feeAmount = Number(feeInput.value) || 0;
+        const ongkirAmount = Number(document.getElementById('ongkirAmount').value) || 0;
+        grandTotal = itemsSubtotal - feeAmount + ongkirAmount;
+        feeInput.max = itemsSubtotal;
+        feeInput.setCustomValidity(feeAmount > itemsSubtotal
+            ? 'Potongan fee tidak boleh melebihi subtotal item.'
+            : '');
+        document.getElementById('itemsSubtotalDisplay').textContent = formatRp(itemsSubtotal);
+        document.getElementById('feeDeductionDisplay').textContent = `- ${formatRp(feeAmount)}`;
+        document.getElementById('ongkirAdditionDisplay').textContent = `+ ${formatRp(ongkirAmount)}`;
         document.getElementById('grandTotalDisplay').textContent = formatRp(grandTotal);
     }
+
+    document.getElementById('feeAmount').addEventListener('input', calculateTotal);
+    document.getElementById('ongkirAmount').addEventListener('input', calculateTotal);
 
     function populateOptions(selectEl, type) {
         selectEl.innerHTML = '<option value="">-- Pilih ' + (type === 'menu' ? 'Menu' : 'Paket') + ' --</option>';
@@ -459,7 +509,11 @@
         heading.textContent = 'Pilih menu yang tersedia di paket ini:';
         container.appendChild(heading);
 
-        if (!selectedPackage || selectedPackage.menu_options.length === 0) {
+        const menuOptions = selectedPackage?.menu_options || [];
+        const configuredGroups = (selectedPackage?.normalized_menu_groups || selectedPackage?.menu_groups || [])
+            .filter(group => Array.isArray(group.menus) && group.menus.length > 0);
+
+        if (!selectedPackage || menuOptions.length === 0) {
             const message = document.createElement('p');
             message.className = 'text-xs text-stone-500 sm:col-span-2';
             message.textContent = selectedPackage
@@ -469,33 +523,52 @@
             return;
         }
 
-        selectedPackage.menu_options.forEach(menuOption => {
-            const label = document.createElement('label');
-            label.className = 'flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700';
+        const menuGroups = configuredGroups.length > 0
+            ? configuredGroups
+            : [{ name: 'Pilihan Menu', percentage: null, menus: menuOptions }];
 
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.value = menuOption;
-            checkbox.checked = row.selectedMenuOptionOrder.includes(menuOption);
-            checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
+        if (configuredGroups.length > 0 && row.selectedMenuOptionOrder.length === 0) {
+            row.selectedMenuOptionOrder = configuredGroups.flatMap(group => group.menus);
+        }
 
-            const name = document.createElement('span');
-            name.textContent = menuOption;
+        menuGroups.forEach(group => {
+            const groupContainer = document.createElement('div');
+            groupContainer.className = 'rounded-lg border border-orange-100 bg-white p-3 sm:col-span-2';
 
-            checkbox.addEventListener('change', () => {
-                if (checkbox.checked) {
-                    if (!row.selectedMenuOptionOrder.includes(menuOption)) {
-                        row.selectedMenuOptionOrder.push(menuOption);
+            const groupHeading = document.createElement('p');
+            groupHeading.className = 'mb-2 text-xs font-bold text-stone-700';
+            groupHeading.textContent = group.percentage === null
+                ? group.name
+                : `${group.name} (${group.percentage}%)`;
+            groupContainer.appendChild(groupHeading);
+
+            group.menus.forEach(menuOption => {
+                const label = document.createElement('label');
+                label.className = 'mb-2 mr-2 inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.value = menuOption;
+                checkbox.checked = row.selectedMenuOptionOrder.includes(menuOption);
+                checkbox.className = 'rounded border-stone-300 text-orange-600 focus:ring-orange-500';
+
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        if (!row.selectedMenuOptionOrder.includes(menuOption)) {
+                            row.selectedMenuOptionOrder.push(menuOption);
+                        }
+                    } else {
+                        row.selectedMenuOptionOrder = row.selectedMenuOptionOrder.filter(option => option !== menuOption);
                     }
-                } else {
-                    row.selectedMenuOptionOrder = row.selectedMenuOptionOrder.filter(option => option !== menuOption);
-                }
 
-                syncPackageMenuOptionOrder(row, index, container);
+                    syncPackageMenuOptionOrder(row, index, container);
+                });
+
+                label.append(checkbox, document.createTextNode(menuOption));
+                groupContainer.appendChild(label);
             });
 
-            label.append(checkbox, name);
-            container.appendChild(label);
+            container.appendChild(groupContainer);
         });
 
         syncPackageMenuOptionOrder(row, index, container);
@@ -677,8 +750,50 @@
     const editPackageForm = document.getElementById('editPackageForm');
     const editPackageFeedback = document.getElementById('editPackageFeedback');
     const saveEditedPackageBtn = document.getElementById('saveEditedPackageBtn');
+    const editPackageGroups = document.getElementById('editPackageGroups');
+    let editPackageGroupIndex = 0;
     let editingMenuId = null;
     let editingPackageId = null;
+
+    function appendEditPackageGroup(group = {}) {
+        const index = editPackageGroupIndex++;
+        const section = document.createElement('section');
+        section.className = 'rounded-lg border border-stone-200 bg-stone-50 p-3';
+        section.innerHTML = `
+            <div class="mb-3 flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-stone-700">Kelompok Menu</h3>
+                <button type="button" class="remove-edit-package-group text-xs font-semibold text-red-600 hover:underline">Hapus Kelompok</button>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="sm:col-span-2">
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Nama kelompok</label>
+                    <input type="text" maxlength="100" required class="edit-package-group-name w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="Contoh: Menu Buffet">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Persentase</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" min="0" max="100" step="1" required class="edit-package-group-percentage w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="100">
+                        <span class="text-sm text-stone-500">%</span>
+                    </div>
+                </div>
+                <div class="sm:col-span-3">
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Daftar menu (satu menu per baris)</label>
+                    <textarea rows="4" required class="edit-package-group-menus w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="Nasi putih&#10;Soup kimlo&#10;Sapi lada hitam"></textarea>
+                </div>
+            </div>
+        `;
+
+        section.querySelector('.edit-package-group-name').name = `menu_groups[${index}][name]`;
+        section.querySelector('.edit-package-group-name').value = group.name || '';
+        section.querySelector('.edit-package-group-percentage').name = `menu_groups[${index}][percentage]`;
+        section.querySelector('.edit-package-group-percentage').value = group.percentage ?? '';
+        section.querySelector('.edit-package-group-menus').name = `menu_groups[${index}][menus]`;
+        section.querySelector('.edit-package-group-menus').value = Array.isArray(group.menus) ? group.menus.join('\n') : '';
+        section.querySelector('.remove-edit-package-group').addEventListener('click', () => section.remove());
+        editPackageGroups.appendChild(section);
+    }
+
+    document.getElementById('addEditPackageGroup').addEventListener('click', () => appendEditPackageGroup());
 
     function openMenuEditor(row) {
         editingMenuId = row.querySelector('.item-id-select').value;
@@ -736,6 +851,9 @@
         document.getElementById('editPackageName').value = selectedPackage.name;
         document.getElementById('editPackageDescription').value = selectedPackage.description || '';
         document.getElementById('editPackagePrice').value = selectedPackage.price;
+        editPackageGroups.replaceChildren();
+        editPackageGroupIndex = 0;
+        (selectedPackage.normalized_menu_groups || selectedPackage.menu_groups || []).forEach(group => appendEditPackageGroup(group));
         editPackageFeedback.textContent = '';
         editPackageFeedback.classList.add('hidden');
         editPackageDialog.showModal();

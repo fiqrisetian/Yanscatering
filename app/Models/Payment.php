@@ -11,6 +11,8 @@ class Payment extends Model
         'dp' => 'DP (Uang Muka)',
         'tambahan' => 'Pembayaran Tambahan',
         'pelunasan' => 'Pelunasan',
+        'fee' => 'Pembayaran Fee',
+        'ongkir' => 'Pembayaran Ongkir',
     ];
 
     public const METHODS = [

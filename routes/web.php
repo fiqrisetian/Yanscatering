@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
 
         // 2. Pesanan (Orders)
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/export', [OrderController::class, 'exportXlsx'])->name('orders.export');
         Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
@@ -60,6 +61,6 @@ Route::middleware('auth')->group(function () {
 
         // 6. Laporan (Reports)
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-        Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
+        Route::get('/reports/export', [ReportController::class, 'exportXlsx'])->name('reports.export');
     });
 });

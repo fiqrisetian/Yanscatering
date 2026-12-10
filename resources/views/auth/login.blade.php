@@ -137,6 +137,7 @@
             <div class="logo-wrapper">
                 <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}">
             </div>
+            <div class="font-bold text-stone-900 leading-tight">{{ config('app.name', 'Yans Catering') }}</div>
             
             
 
@@ -164,7 +165,7 @@
                        value="{{ old('email') }}" 
                        required 
                        autofocus
-                       placeholder="......@....."
+                       placeholder="Masukan Email"
                        class="custom-input">
             </div>
             @error('email') 

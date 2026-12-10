@@ -13,6 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -146,10 +148,119 @@ class CateringAppTest extends TestCase
         $response = $this->actingAs($user)->get('/admin/orders');
         $response->assertStatus(200);
         $response->assertSee('Pesanan Catering');
+        $response->assertSee('Unduh Rekap Excel (.xlsx)');
 
         $responseOffline = $this->actingAs($user)->get('/admin/orders?channel=offline');
         $responseOffline->assertStatus(200);
         $responseOffline->assertSee('Khusus Pesanan Offline');
+    }
+
+    public function test_orders_export_includes_all_matching_orders_and_related_details_for_the_selected_dates(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $customer->update(['name' => ' =2+2']);
+
+        for ($index = 0; $index < 16; $index++) {
+            $this->createOrder($customer, [
+                'event_date' => '2026-12-15',
+                'status' => 'dikonfirmasi',
+            ]);
+        }
+
+        $order = Order::oldest('id')->firstOrFail();
+        $order->items()->create([
+            'item_name' => 'Menu Rekap Uji',
+            'unit_price' => 32000,
+            'quantity' => 2,
+            'subtotal' => 64000,
+        ]);
+        $order->payments()->create([
+            'type' => 'fee',
+            'amount' => 2500,
+            'paid_at' => '2026-12-10',
+            'method' => 'tunai',
+            'notes' => 'Fee pesanan',
+        ]);
+
+        $outsideRangeOrder = $this->createOrder($customer, ['event_date' => '2027-01-01']);
+        $onlineOrder = $this->createOrder($customer, [
+            'event_date' => '2026-12-15',
+            'source' => 'whatsapp',
+        ]);
+
+        $this->get(route('orders.export', [
+            'from' => '2026-12-01',
+            'to' => '2026-12-31',
+            'channel' => 'offline',
+        ]))->assertRedirect(route('login'));
+
+        $response = $this->actingAs($user)->get(route('orders.export', [
+            'from' => '2026-12-01',
+            'to' => '2026-12-31',
+            'channel' => 'offline',
+        ]));
+
+        $response->assertOk()
+            ->assertDownload('rekap-pesanan-2026-12-01-sd-2026-12-31.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertStreamed();
+
+        $xlsxPath = tempnam(sys_get_temp_dir(), 'orders-xlsx-');
+        if ($xlsxPath === false) {
+            throw new RuntimeException('Unable to create a temporary Excel file for the orders test.');
+        }
+
+        try {
+            $workbookBytes = $response->streamedContent();
+            $this->assertStringStartsWith('PK', $workbookBytes);
+            file_put_contents($xlsxPath, $workbookBytes);
+            $workbook = IOFactory::load($xlsxPath);
+            $this->assertSame(['Pesanan', 'Rincian Item', 'Pembayaran'], $workbook->getSheetNames());
+
+            $ordersSheet = $workbook->getSheetByName('Pesanan');
+            $this->assertSame('Tanggal Acara Mulai', $ordersSheet->getCell('I4')->getValue());
+            $this->assertSame('Tanggal Acara Selesai', $ordersSheet->getCell('J4')->getValue());
+            $this->assertSame('2026-12-15', $ordersSheet->getCell('I5')->getValue());
+            $this->assertSame(18.0, $ordersSheet->getColumnDimension('I')->getWidth());
+
+            $exportedOrderNumbers = array_column($ordersSheet->toArray(), 0);
+            $this->assertContains($order->order_number, $exportedOrderNumbers);
+            $this->assertNotContains($outsideRangeOrder->order_number, $exportedOrderNumbers);
+            $this->assertNotContains($onlineOrder->order_number, $exportedOrderNumbers);
+
+            $itemsSheet = $workbook->getSheetByName('Rincian Item');
+            $this->assertContains('Menu Rekap Uji', array_column($itemsSheet->toArray(), 3));
+            $paymentsSheet = $workbook->getSheetByName('Pembayaran');
+            $this->assertSame('Tanggal Acara Mulai', $paymentsSheet->getCell('C4')->getValue());
+            $this->assertSame('2026-12-15', $paymentsSheet->getCell('C5')->getValue());
+            $this->assertContains('Pembayaran Fee', array_column($paymentsSheet->toArray(), 5));
+        } finally {
+            unlink($xlsxPath);
+        }
+    }
+
+    public function test_orders_export_rejects_a_reversed_date_range(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('orders.export', [
+                'from' => '2026-12-31',
+                'to' => '2026-12-01',
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('to');
+    }
+
+    public function test_orders_export_accepts_a_single_end_date(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('orders.export', ['to' => '2026-12-31']))
+            ->assertOk()
+            ->assertDownload('rekap-pesanan-semua-sd-2026-12-31.xlsx');
     }
 
     public function test_can_create_offline_order_with_walk_in_customer_and_cash_dp(): void
@@ -359,6 +470,8 @@ class CateringAppTest extends TestCase
         $form->assertOk()
             ->assertSee('Tambah Item Menu / Paket')
             ->assertSee('pukul 07.00 dan 15.00')
+            ->assertSee('Potongan Fee')
+            ->assertSee('Tambahan Ongkir')
             ->assertSee('name="items[0][service_date]"', false)
             ->assertSee('name="items[0][service_time]"', false);
 
@@ -588,6 +701,8 @@ class CateringAppTest extends TestCase
         $editForm->assertOk()
             ->assertSee('Rincian Menu / Paket Pesanan')
             ->assertSee('Nama menu salah ketik')
+            ->assertSee('Potongan Fee')
+            ->assertSee('Tambahan Ongkir')
             ->assertSee('Tambah item');
 
         $payload = [
@@ -602,6 +717,8 @@ class CateringAppTest extends TestCase
             'status' => 'dikonfirmasi',
             'notes' => 'Catatan pesanan diperbarui',
             'payment_notes' => 'Transfer DP',
+            'fee_amount' => 3000,
+            'ongkir_amount' => 7000,
             'items' => [
                 [
                     'item_id' => $itemToEdit->id,
@@ -640,11 +757,20 @@ class CateringAppTest extends TestCase
         $this->assertSame(2, $order->items()->count());
         $this->assertSame(1, $order->payments()->count());
 
+        $invalidFeePayload = $payload;
+        $invalidFeePayload['fee_amount'] = 175001;
+        $this->actingAs($user)
+            ->put(route('orders.update', $order), $invalidFeePayload)
+            ->assertSessionHasErrors('fee_amount');
+        $this->assertSame(42000, $order->fresh()->total_amount);
+
         $response = $this->actingAs($user)->put(route('orders.update', $order), $payload);
 
         $response->assertRedirect(route('orders.index'));
         $order->refresh();
-        $this->assertSame(175000, $order->total_amount);
+        $this->assertSame(179000, $order->total_amount);
+        $this->assertSame(3000, $order->fee_amount);
+        $this->assertSame(7000, $order->ongkir_amount);
         $this->assertSame(2, $order->items()->count());
         $this->assertDatabaseMissing('order_items', ['id' => $itemToDelete->id]);
         $this->assertDatabaseHas('order_items', [
@@ -665,7 +791,9 @@ class CateringAppTest extends TestCase
             'event_location' => 'Lokasi acara diperbarui',
             'notes' => 'Catatan pesanan diperbarui',
             'payment_notes' => 'Transfer DP',
-            'total_amount' => 175000,
+            'fee_amount' => 3000,
+            'ongkir_amount' => 7000,
+            'total_amount' => 179000,
         ]);
         $this->assertSame($payment->id, $order->payments()->firstOrFail()->id);
         $this->assertSame(5000, $order->payments()->sum('amount'));
@@ -695,6 +823,125 @@ class CateringAppTest extends TestCase
             session('errors')->getBag('default')->first('items.0.id')
         );
         $this->assertSame($orderCount, Order::count());
+    }
+
+    public function test_order_fee_is_deducted_and_ongkir_is_added_to_the_invoice_total(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $menu = Menu::create([
+            'name' => 'Menu Penyesuaian',
+            'category' => 'Menu Acara',
+            'price' => 50000,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->post(route('orders.store'), [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => today()->toDateString(),
+            'event_date' => today()->addDays(3)->toDateString(),
+            'event_location' => 'Gedung Acara',
+            'fee_amount' => 5000,
+            'ongkir_amount' => 12000,
+            'record_payment' => 1,
+            'payment_amount' => 107000,
+            'payment_method' => 'tunai',
+            'items' => [[
+                'type' => 'menu',
+                'id' => $menu->id,
+                'price' => 1,
+                'qty' => 2,
+            ]],
+        ]);
+
+        $response->assertRedirect();
+        $order = Order::latest('id')->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'fee_amount' => 5000,
+            'ongkir_amount' => 12000,
+            'total_amount' => 107000,
+        ]);
+        $this->assertSame('pelunasan', $order->payments()->firstOrFail()->type);
+
+        $this->actingAs($user)->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Potongan Fee')
+            ->assertSee('- Rp 5.000')
+            ->assertSee('Tambahan Ongkir')
+            ->assertSee('+ Rp 12.000')
+            ->assertSee('Rp 107.000');
+
+        $invoiceView = $this->view('orders.invoice', [
+            'order' => $order->load(['customer', 'items', 'payments'])->loadSum('payments', 'amount'),
+            'logoDataUri' => 'data:image/jpeg;base64,',
+        ]);
+        $invoiceView
+            ->assertSee('Potongan Fee')
+            ->assertSee('- Rp 5.000')
+            ->assertSee('Tambahan Ongkir')
+            ->assertSee('+ Rp 12.000')
+            ->assertSee('Rp 107.000');
+
+        $export = $this->actingAs($user)->get(route('orders.export'));
+        $export->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertStreamed();
+        $xlsxPath = tempnam(sys_get_temp_dir(), 'fee-order-xlsx-');
+        if ($xlsxPath === false) {
+            throw new RuntimeException('Unable to create a temporary Excel file for the fee order test.');
+        }
+
+        try {
+            file_put_contents($xlsxPath, $export->streamedContent());
+            $workbook = IOFactory::load($xlsxPath);
+            $ordersSheet = $workbook->getSheetByName('Pesanan');
+            $this->assertSame('Tanggal Acara Mulai', $ordersSheet->getCell('I4')->getValue());
+            $this->assertSame(today()->addDays(3)->toDateString(), $ordersSheet->getCell('I5')->getValue());
+            $this->assertSame(100000, $ordersSheet->getCell('N5')->getValue());
+            $this->assertSame(5000, $ordersSheet->getCell('O5')->getValue());
+            $this->assertSame(12000, $ordersSheet->getCell('P5')->getValue());
+            $this->assertSame(107000, $ordersSheet->getCell('Q5')->getValue());
+            $this->assertSame(107000, $ordersSheet->getCell('R5')->getValue());
+            $paymentsSheet = $workbook->getSheetByName('Pembayaran');
+            $this->assertSame(today()->addDays(3)->toDateString(), $paymentsSheet->getCell('C5')->getValue());
+            $this->assertSame(107000, $paymentsSheet->getCell('H5')->getValue());
+        } finally {
+            unlink($xlsxPath);
+        }
+    }
+
+    public function test_order_fee_cannot_exceed_item_subtotal(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $menu = Menu::create([
+            'name' => 'Menu Batas Potongan',
+            'category' => 'Menu Acara',
+            'price' => 10000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->post(route('orders.store'), [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => today()->toDateString(),
+            'event_date' => today()->addDays(3)->toDateString(),
+            'event_location' => 'Gedung Acara',
+            'fee_amount' => 20001,
+            'ongkir_amount' => 0,
+            'items' => [[
+                'type' => 'menu',
+                'id' => $menu->id,
+                'price' => 1,
+                'qty' => 2,
+            ]],
+        ])->assertSessionHasErrors('fee_amount');
+
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_order_detail_and_invoice(): void
@@ -750,6 +997,84 @@ class CateringAppTest extends TestCase
         $this->actingAs($user)->get('/admin/menus?tab=package')
             ->assertOk()
             ->assertSee('Pilihan paket: Menu Uji, Ayam Goreng');
+    }
+
+    public function test_package_can_store_and_update_multiple_named_menu_groups(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('packages.store'), [
+            'name' => 'Paket Wedding Invalid',
+            'description' => 'Paket dengan nama menu duplikat',
+            'menu_groups' => [
+                [
+                    'name' => 'Menu Buffet',
+                    'percentage' => 100,
+                    'menus' => "Nasi putih\nNasi putih",
+                ],
+            ],
+            'price' => 25000000,
+            'is_active' => 1,
+        ])->assertSessionHasErrors('menu_groups.0.menus');
+        $this->assertDatabaseMissing('packages', ['name' => 'Paket Wedding Invalid']);
+
+        $this->actingAs($user)->post(route('packages.store'), [
+            'name' => 'Paket Wedding 600 Pax',
+            'description' => 'Paket prasmanan wedding',
+            'menu_groups' => [
+                [
+                    'name' => 'Menu Buffet',
+                    'percentage' => 100,
+                    'menus' => "1. Nasi putih\n2. Soup kimlo",
+                ],
+                [
+                    'name' => 'Stall',
+                    'percentage' => 50,
+                    'menus' => "1. Chicken BBQ\n2. Zupa zupa",
+                ],
+            ],
+            'price' => 25000000,
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $package = Package::where('name', 'Paket Wedding 600 Pax')->firstOrFail();
+        $this->assertSame([
+            [
+                'name' => 'Menu Buffet',
+                'percentage' => 100,
+                'menus' => ['Nasi putih', 'Soup kimlo'],
+            ],
+            [
+                'name' => 'Stall',
+                'percentage' => 50,
+                'menus' => ['Chicken BBQ', 'Zupa zupa'],
+            ],
+        ], $package->menu_groups);
+        $this->assertSame(
+            ['Nasi putih', 'Soup kimlo', 'Chicken BBQ', 'Zupa zupa'],
+            $package->menu_options
+        );
+        $this->actingAs($user)->get(route('menus.index', ['tab' => 'package']))
+            ->assertOk()
+            ->assertSee('Menu Buffet')
+            ->assertSee('100%')
+            ->assertSee('Chicken BBQ');
+
+        $this->actingAs($user)->putJson(route('packages.update', $package), [
+            'name' => $package->name,
+            'description' => $package->description,
+            'menu_groups' => [
+                [
+                    'name' => 'Dessert',
+                    'percentage' => 50,
+                    'menus' => "1. Es goyobod\n2. Jajanan pasar",
+                ],
+            ],
+            'price' => $package->price,
+            'is_active' => true,
+        ])->assertOk()
+            ->assertJsonPath('package.menu_groups.0.name', 'Dessert')
+            ->assertJsonPath('package.menu_options', ['Es goyobod', 'Jajanan pasar']);
     }
 
     public function test_order_form_can_edit_a_selected_menu_as_json(): void
@@ -895,6 +1220,85 @@ class CateringAppTest extends TestCase
             ->assertSee('Menu pilihan: Ayam Goreng, Ayam Serundeng');
     }
 
+    public function test_grouped_package_menus_are_saved_and_displayed_in_order_invoice(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $package = Package::create([
+            'name' => 'Paket Wedding 600 Pax',
+            'menu_groups' => [
+                [
+                    'name' => 'Menu Buffet',
+                    'percentage' => 100,
+                    'menus' => ['1. Nasi putih', "2. \u{2060}Soup kimlo"],
+                ],
+                [
+                    'name' => 'Stall',
+                    'percentage' => 50,
+                    'menus' => ["1. \u{2060}Chicken BBQ"],
+                ],
+            ],
+            'price' => 25000000,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->post(route('orders.store'), [
+            'customer_mode' => 'existing',
+            'customer_id' => $customer->id,
+            'source' => 'whatsapp',
+            'order_date' => today()->toDateString(),
+            'event_date' => today()->addDays(10)->toDateString(),
+            'event_location' => 'Gedung Wedding Bandung',
+            'participant_count' => 600,
+            'items' => [[
+                'type' => 'package',
+                'id' => $package->id,
+                'price' => $package->price,
+                'qty' => 600,
+                'menu_options' => ['1. Nasi putih', "2. \u{2060}Soup kimlo", "1. \u{2060}Chicken BBQ"],
+            ]],
+        ])->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $packageItem = $order->items()->firstOrFail();
+        $this->assertSame([
+            [
+                'name' => 'Menu Buffet',
+                'percentage' => 100,
+                'menus' => ['Nasi putih', 'Soup kimlo'],
+            ],
+            [
+                'name' => 'Stall',
+                'percentage' => 50,
+                'menus' => ['Chicken BBQ'],
+            ],
+        ], $packageItem->selected_menu_groups);
+
+        $package->update([
+            'menu_groups' => [[
+                'name' => 'Kelompok Baru',
+                'percentage' => 25,
+                'menus' => ['Menu Baru'],
+            ]],
+        ]);
+
+        $invoiceView = $this->view('orders.invoice', [
+            'order' => $order->load(['customer', 'items', 'payments'])->loadSum('payments', 'amount'),
+            'logoDataUri' => 'data:image/jpeg;base64,',
+        ]);
+        $invoiceView
+            ->assertSee('Menu Buffet (100%)')
+            ->assertSee('Nasi putih')
+            ->assertSee('Stall (50%)')
+            ->assertSee('Chicken BBQ')
+            ->assertDontSee('Kelompok Baru');
+
+        $this->actingAs($user)->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Menu Buffet (100%)')
+            ->assertSee('Stall (50%)');
+    }
+
     public function test_payments_index_and_receipt(): void
     {
         $user = User::factory()->create();
@@ -967,24 +1371,154 @@ class CateringAppTest extends TestCase
             ->assertSee('Kuitansi ini merupakan bukti penerimaan pembayaran yang sah');
     }
 
-    public function test_reports_and_csv_export(): void
+    public function test_fee_and_shipping_payment_types_can_be_selected_and_recorded(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->createOrder($this->createCustomer());
+
+        $this->actingAs($user)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Pembayaran Fee')
+            ->assertSee('Pembayaran Ongkir');
+
+        foreach (['fee', 'ongkir'] as $type) {
+            $this->actingAs($user)->post(route('payments.store'), [
+                'order_id' => $order->id,
+                'amount' => 2500,
+                'type' => $type,
+                'method' => 'tunai',
+                'paid_at' => '2026-12-07',
+            ])->assertRedirect();
+
+            $this->assertDatabaseHas('payments', [
+                'order_id' => $order->id,
+                'type' => $type,
+                'amount' => 2500,
+            ]);
+        }
+    }
+
+    public function test_reports_and_excel_export(): void
     {
         $user = User::factory()->create();
         $response = $this->actingAs($user)->get(route('reports.index'));
         $response->assertStatus(200);
         $response->assertSee('Laporan Penjualan');
         $response->assertSee('Pesanan Offline vs Online');
+        $response->assertSee('File Excel berisi lembar pesanan, rincian item, dan pembayaran');
         $response->assertDontSee('Penerimaan Pembayaran per Bulan');
 
         $responseExport = $this->actingAs($user)->get(route('reports.export'));
-        $responseExport->assertStatus(200);
-        $this->assertEquals('text/csv; charset=UTF-8', $responseExport->headers->get('content-type'));
-        $responseExport->assertStreamed();
-        $this->assertStringContainsString(
-            '"No Pesanan";Pelanggan;"Tipe Pelanggan";',
-            $responseExport->streamedContent()
-        );
-        $this->assertStringNotContainsString('No Pesanan,Pelanggan', $responseExport->streamedContent());
+        $responseExport->assertOk()
+            ->assertDownload('laporan-pesanan-catering-'.now()->startOfMonth()->toDateString().'-sd-'.now()->endOfMonth()->toDateString().'.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertStreamed();
+        $this->assertStringStartsWith('PK', $responseExport->streamedContent());
+    }
+
+    public function test_reports_export_contains_each_order_and_its_item_and_payment_details_for_the_selected_dates(): void
+    {
+        $user = User::factory()->create();
+        $customer = $this->createCustomer();
+        $customer->update(['name' => ' =2+2']);
+        $firstOrder = $this->createOrder($customer, [
+            'order_date' => '2026-11-01',
+            'total_amount' => 107000,
+            'fee_amount' => 5000,
+            'ongkir_amount' => 12000,
+        ]);
+        $firstOrder->items()->create([
+            'item_name' => 'Menu November Lengkap',
+            'item_description' => 'Nasi box',
+            'unit_price' => 32000,
+            'quantity' => 2,
+            'subtotal' => 64000,
+        ]);
+        $firstOrder->payments()->create([
+            'type' => 'fee',
+            'amount' => 2500,
+            'paid_at' => '2026-11-20',
+            'method' => 'tunai',
+            'notes' => 'Fee pesanan',
+        ]);
+        $lastOrder = $this->createOrder($customer, ['order_date' => '2026-11-30']);
+        $lastOrder->payments()->create([
+            'type' => 'dp',
+            'amount' => 3000,
+            'paid_at' => '2026-11-30',
+            'method' => 'transfer',
+        ]);
+        $outsideRangeOrder = $this->createOrder($customer, ['order_date' => '2026-10-31']);
+
+        $reportPage = $this->actingAs($user)->get(route('reports.index', [
+            'from' => '2026-11-01',
+            'to' => '2026-11-30',
+        ]));
+        $reportPage->assertOk()
+            ->assertViewHas('totalOrderCount', 2)
+            ->assertViewHas('totalReceived', 5500);
+
+        $response = $this->actingAs($user)->get(route('reports.export', [
+            'from' => '2026-11-01',
+            'to' => '2026-11-30',
+        ]));
+
+        $response->assertOk()
+            ->assertDownload('laporan-pesanan-catering-2026-11-01-sd-2026-11-30.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->assertStreamed();
+        $xlsxPath = tempnam(sys_get_temp_dir(), 'report-xlsx-');
+        if ($xlsxPath === false) {
+            throw new RuntimeException('Unable to create a temporary Excel file for the report test.');
+        }
+
+        try {
+            file_put_contents($xlsxPath, $response->streamedContent());
+            $workbook = IOFactory::load($xlsxPath);
+            $this->assertSame(['Pesanan', 'Rincian Item', 'Pembayaran'], $workbook->getSheetNames());
+
+            $ordersSheet = $workbook->getSheetByName('Pesanan');
+            $this->assertSame($firstOrder->order_number, $ordersSheet->getCell('A5')->getValue());
+            $this->assertSame(' =2+2', $ordersSheet->getCell('B5')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $ordersSheet->getCell('B5')->getDataType());
+            $this->assertSame('Tanggal Acara Mulai', $ordersSheet->getCell('I4')->getValue());
+            $this->assertSame($firstOrder->event_date->format('Y-m-d'), $ordersSheet->getCell('I5')->getValue());
+            $this->assertSame(64000, $ordersSheet->getCell('N5')->getValue());
+            $this->assertSame(5000, $ordersSheet->getCell('O5')->getValue());
+            $this->assertSame(12000, $ordersSheet->getCell('P5')->getValue());
+            $this->assertSame(107000, $ordersSheet->getCell('Q5')->getValue());
+            $this->assertSame($lastOrder->order_number, $ordersSheet->getCell('A6')->getValue());
+            $this->assertNull($ordersSheet->getCell('A7')->getValue());
+            $this->assertSame(18.0, $ordersSheet->getColumnDimension('N')->getWidth());
+
+            $itemsSheet = $workbook->getSheetByName('Rincian Item');
+            $this->assertSame($firstOrder->order_number, $itemsSheet->getCell('A5')->getValue());
+            $this->assertSame('Menu November Lengkap', $itemsSheet->getCell('D5')->getValue());
+            $this->assertSame(64000, $itemsSheet->getCell('H5')->getValue());
+
+            $paymentsSheet = $workbook->getSheetByName('Pembayaran');
+            $this->assertSame($firstOrder->order_number, $paymentsSheet->getCell('A5')->getValue());
+            $this->assertSame($firstOrder->event_date->format('Y-m-d'), $paymentsSheet->getCell('C5')->getValue());
+            $this->assertSame('Pembayaran Fee', $paymentsSheet->getCell('F5')->getValue());
+            $this->assertSame(2500, $paymentsSheet->getCell('H5')->getValue());
+            $this->assertSame($lastOrder->order_number, $paymentsSheet->getCell('A6')->getValue());
+        } finally {
+            unlink($xlsxPath);
+        }
+    }
+
+    public function test_reports_export_rejects_a_reversed_date_range(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('reports.export', [
+                'from' => '2026-11-30',
+                'to' => '2026-11-01',
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('to');
     }
 
     public function test_dashboard_monthly_income_and_export_follow_selected_period(): void
@@ -1047,6 +1581,8 @@ class CateringAppTest extends TestCase
         $lastMonthView = $this->actingAs($user)->get(route('dashboard', ['periode' => 'bulan_lalu']));
         $lastMonthView->assertOk()
             ->assertSeeTextInOrder(['Rekap Pembayaran per Bulan Acara', $lastMonth->translatedFormat('F Y'), '1 pembayaran', 'Rp 200.000'])
+            ->assertSeeText('Unduh Ringkasan Bulanan (CSV)')
+            ->assertSeeText('Pilih tanggal untuk unduh detail pesanan')
             ->assertViewHas('stats', fn ($stats) => $stats['order_count'] === 1
                 && $stats['order_value'] === 2000000
                 && $stats['received'] === 200000

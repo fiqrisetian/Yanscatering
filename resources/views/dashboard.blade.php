@@ -87,9 +87,14 @@
             <h2 class="font-bold text-stone-900 text-lg">Rekap Pembayaran per Bulan Acara</h2>
             <p class="text-xs text-stone-500">Pembayaran dikelompokkan menurut tanggal mulai acara pada periode {{ $periods[$period] }}.</p>
         </div>
-        <a href="{{ route('dashboard.monthly-export', ['periode' => $period]) }}" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
-            Unduh Rekap Excel/CSV
-        </a>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('dashboard.monthly-export', ['periode' => $period]) }}" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">
+                Unduh Ringkasan Bulanan (CSV)
+            </a>
+            <a href="{{ route('reports.index') }}" class="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:bg-stone-50">
+                Pilih tanggal untuk unduh detail pesanan
+            </a>
+        </div>
     </div>
 
     <div class="overflow-x-auto">

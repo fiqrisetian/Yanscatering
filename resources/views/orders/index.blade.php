@@ -25,10 +25,15 @@
         <h1 class="text-2xl font-bold text-stone-900">Pesanan Catering</h1>
         <p class="text-sm text-stone-500">Kelola semua pesanan catering (offline & online)</p>
     </div>
-    <a href="{{ route('orders.create') }}" class="rounded-lg bg-orange-600 hover:bg-orange-700 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-        Input Pesanan Baru
-    </a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('orders.export', request()->except('page')) }}" class="rounded-lg bg-stone-700 hover:bg-stone-800 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
+            Unduh Rekap Excel (.xlsx)
+        </a>
+        <a href="{{ route('orders.create') }}" class="rounded-lg bg-orange-600 hover:bg-orange-700 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Input Pesanan Baru
+        </a>
+    </div>
 </header>
 
 {{-- Kartu Ringkasan --}}

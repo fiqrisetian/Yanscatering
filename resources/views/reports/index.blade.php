@@ -15,7 +15,7 @@
     <div class="flex flex-wrap items-center gap-2">
         <a href="{{ route('reports.export', ['from' => $from, 'to' => $to]) }}" class="rounded-lg bg-stone-700 hover:bg-stone-800 transition text-white px-4 py-2 text-sm font-semibold shadow-xs flex items-center gap-1.5">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            Unduh Detail Pesanan (CSV)
+            Unduh Laporan Excel (.xlsx)
         </a>
     </div>
 </header>
@@ -40,6 +40,7 @@
             <a href="{{ route('reports.index', ['from' => now()->startOfYear()->toDateString(), 'to' => now()->endOfYear()->toDateString()]) }}" class="px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700">Tahun Ini</a>
         </div>
     </form>
+    <p class="mt-3 text-xs text-stone-500">File Excel berisi lembar pesanan, rincian item, dan pembayaran. Filter menggunakan tanggal pesanan.</p>
 </div>
 
 {{-- Kartu Ringkasan Periode Ini --}}

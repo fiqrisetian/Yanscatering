@@ -127,7 +127,14 @@
                             <td class="py-3 px-4 font-bold text-stone-900">{{ $p->name }}</td>
                             <td class="py-3 px-3 text-xs text-stone-600 max-w-md leading-relaxed">
                                 {{ $p->description ?? '-' }}
-                                @if ($p->menu_options !== [])
+                                @if ($p->normalized_menu_groups)
+                                    @foreach ($p->normalized_menu_groups as $group)
+                                        <div class="mt-1">
+                                            <strong>{{ $group['name'] }} ({{ $group['percentage'] }}%)</strong>:
+                                            {{ implode(', ', $group['menus']) }}
+                                        </div>
+                                    @endforeach
+                                @elseif ($p->menu_options !== [])
                                     <div class="mt-1 text-[11px] text-stone-500">
                                         Pilihan paket: {{ implode(', ', $p->menu_options) }}
                                     </div>
@@ -196,7 +203,7 @@
 
 {{-- Modal Tambah Paket --}}
 <div id="modalAddPackage" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+    <div class="bg-white rounded-xl max-h-[90vh] max-w-2xl w-full overflow-y-auto p-6 shadow-xl">
         <div class="flex justify-between items-center mb-4">
             <h3 class="font-bold text-stone-900 text-base">Tambah Paket Catering</h3>
             <button type="button" onclick="document.getElementById('modalAddPackage').classList.add('hidden')" class="text-stone-400 hover:text-stone-700">&times;</button>
@@ -208,9 +215,16 @@
                 <input type="text" name="name" required placeholder="Contoh: Prasmanan Paket Melati (100 Pax)" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Opsi Menu Paket (satu pilihan per baris)</label>
-                <textarea name="description" rows="5" placeholder="Ayam Goreng&#10;Ayam Rebus&#10;Nasi&#10;Sambal" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
-                <p class="mt-1 text-[11px] text-stone-500">Setiap baris akan menjadi pilihan menu saat paket ini dipesan.</p>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Keterangan paket (opsional)</label>
+                <textarea name="description" rows="2" placeholder="Catatan tambahan untuk paket ini" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <div>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-stone-700">Kelompok menu paket</label>
+                    <button type="button" id="addPackageGroup" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100">+ Tambah Kelompok Menu</button>
+                </div>
+                <div id="addPackageGroups" class="space-y-3"></div>
+                <p class="mt-1 text-[11px] text-stone-500">Contoh: Buffet (100%), Stall (50%), Dessert (50%). Masukkan satu menu per baris.</p>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Paket (Rp)</label>
@@ -264,7 +278,7 @@
 
 {{-- Modal Edit Paket --}}
 <div id="modalEditPackage" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 hidden">
-    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+    <div class="bg-white rounded-xl max-h-[90vh] max-w-2xl w-full overflow-y-auto p-6 shadow-xl">
         <div class="flex justify-between items-center mb-4">
             <h3 class="font-bold text-stone-900 text-base">Edit Paket Catering</h3>
             <button type="button" onclick="document.getElementById('modalEditPackage').classList.add('hidden')" class="text-stone-400 hover:text-stone-700">&times;</button>
@@ -277,9 +291,15 @@
                 <input type="text" name="name" id="editPkgName" required class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Opsi Menu Paket (satu pilihan per baris)</label>
-                <textarea name="description" id="editPkgDesc" rows="5" placeholder="Ayam Goreng&#10;Ayam Rebus&#10;Nasi&#10;Sambal" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
-                <p class="mt-1 text-[11px] text-stone-500">Setiap baris akan menjadi pilihan menu saat paket ini dipesan.</p>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Keterangan paket (opsional)</label>
+                <textarea name="description" id="editPkgDesc" rows="2" placeholder="Catatan tambahan untuk paket ini" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+            </div>
+            <div>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-stone-700">Kelompok menu paket</label>
+                    <button type="button" id="addEditPackageGroup" class="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100">+ Tambah Kelompok Menu</button>
+                </div>
+                <div id="editPackageGroups" class="space-y-3"></div>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Paket (Rp)</label>
@@ -298,6 +318,56 @@
 </div>
 
 <script>
+    const addPackageGroups = document.getElementById('addPackageGroups');
+    const editPackageGroups = document.getElementById('editPackageGroups');
+    let addPackageGroupIndex = 0;
+    let editPackageGroupIndex = 0;
+
+    function appendPackageGroup(container, index, group = {}) {
+        const section = document.createElement('section');
+        section.className = 'rounded-lg border border-stone-200 bg-stone-50 p-3';
+        section.innerHTML = `
+            <div class="mb-3 flex items-center justify-between gap-2">
+                <h4 class="text-xs font-bold text-stone-700">Kelompok Menu</h4>
+                <button type="button" class="remove-package-group text-xs font-semibold text-red-600 hover:underline">Hapus Kelompok</button>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="sm:col-span-2">
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Nama kelompok</label>
+                    <input type="text" maxlength="100" required class="package-group-name w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="Contoh: Menu Buffet">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Persentase</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" min="0" max="100" step="1" required class="package-group-percentage w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="100">
+                        <span class="text-sm text-stone-500">%</span>
+                    </div>
+                </div>
+                <div class="sm:col-span-3">
+                    <label class="mb-1 block text-xs font-semibold text-stone-600">Daftar menu (satu menu per baris)</label>
+                    <textarea rows="4" required class="package-group-menus w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm" placeholder="Nasi putih&#10;Soup kimlo&#10;Sapi lada hitam"></textarea>
+                </div>
+            </div>
+        `;
+
+        section.querySelector('.package-group-name').name = `menu_groups[${index}][name]`;
+        section.querySelector('.package-group-name').value = group.name || '';
+        section.querySelector('.package-group-percentage').name = `menu_groups[${index}][percentage]`;
+        section.querySelector('.package-group-percentage').value = group.percentage ?? '';
+        section.querySelector('.package-group-menus').name = `menu_groups[${index}][menus]`;
+        section.querySelector('.package-group-menus').value = Array.isArray(group.menus) ? group.menus.join('\n') : '';
+        section.querySelector('.remove-package-group').addEventListener('click', () => section.remove());
+        container.appendChild(section);
+    }
+
+    document.getElementById('addPackageGroup').addEventListener('click', () => {
+        appendPackageGroup(addPackageGroups, addPackageGroupIndex++);
+    });
+
+    document.getElementById('addEditPackageGroup').addEventListener('click', () => {
+        appendPackageGroup(editPackageGroups, editPackageGroupIndex++);
+    });
+
     function editMenu(menu) {
         document.getElementById('formEditMenu').action = '/admin/menus/' + menu.id;
         document.getElementById('editMenuName').value = menu.name;
@@ -313,6 +383,11 @@
         document.getElementById('editPkgDesc').value = pkg.description || '';
         document.getElementById('editPkgPrice').value = pkg.price;
         document.getElementById('editPkgIsActive').checked = !!pkg.is_active;
+        editPackageGroups.replaceChildren();
+        editPackageGroupIndex = 0;
+        (pkg.normalized_menu_groups || pkg.menu_groups || []).forEach(group => {
+            appendPackageGroup(editPackageGroups, editPackageGroupIndex++, group);
+        });
         document.getElementById('modalEditPackage').classList.remove('hidden');
     }
 </script>

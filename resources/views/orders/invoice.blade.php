@@ -60,6 +60,7 @@
 <body>
     @php
         $rp = fn ($amount) => 'Rp ' . number_format($amount, 0, ',', '.');
+        $itemsSubtotal = $order->items->sum('subtotal');
         $itemsByServiceDate = $order->items->groupBy(
             fn ($item) => ($item->service_date ?? $order->event_date)->toDateString()
         )->sortKeys();
@@ -155,6 +156,22 @@
                             <td class="amount">{{ $rp($item->subtotal) }}</td>
                         </tr>
                     @endforeach
+                    <tr>
+                        <td colspan="4" class="amount">Subtotal Item</td>
+                        <td class="amount">{{ $rp($itemsSubtotal) }}</td>
+                    </tr>
+                    @if ($order->fee_amount > 0)
+                        <tr>
+                            <td colspan="4" class="amount">Potongan Fee</td>
+                            <td class="amount">- {{ $rp($order->fee_amount) }}</td>
+                        </tr>
+                    @endif
+                    @if ($order->ongkir_amount > 0)
+                        <tr>
+                            <td colspan="4" class="amount">Tambahan Ongkir</td>
+                            <td class="amount">+ {{ $rp($order->ongkir_amount) }}</td>
+                        </tr>
+                    @endif
                     <tr class="total-row">
                         <td colspan="4" class="amount">Total Invoice</td>
                         <td class="amount">{{ $rp($order->total_amount) }}</td>
@@ -179,7 +196,16 @@
                             @if ($item->service_time)
                                 <p>Waktu: {{ substr($item->service_time, 0, 5) }} WIB</p>
                             @endif
-                            @if ($item->package_id && $item->selected_menu_names)
+                            @if ($item->package_id && $item->selected_menu_groups)
+                                @foreach ($item->selected_menu_groups as $group)
+                                    <p><strong>{{ $group['name'] }} ({{ $group['percentage'] }}%)</strong></p>
+                                    <ol class="menu-options">
+                                        @foreach ($group['menus'] as $menuName)
+                                            <li>{{ $menuName }}</li>
+                                        @endforeach
+                                    </ol>
+                                @endforeach
+                            @elseif ($item->package_id && $item->selected_menu_names)
                                 <p><strong>Menu pilihan:</strong></p>
                                 <ol class="menu-options">
                                     @foreach ($item->selected_menu_names as $menuName)

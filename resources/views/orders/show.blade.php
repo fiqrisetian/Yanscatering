@@ -5,6 +5,7 @@
 @section('content')
 @php
     $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
+    $itemsSubtotal = $order->items->sum('subtotal');
     $payBadge = [
         'Lunas' => 'bg-emerald-100 text-emerald-800',
         'DP' => 'bg-amber-100 text-amber-800',
@@ -136,7 +137,16 @@
                                     <div class="text-xs text-stone-400">
                                         {{ $item->package_id ? 'Paket Catering' : 'Menu Ala Carte' }}
                                     </div>
-                                    @if ($item->selected_menu_names)
+                                    @if ($item->selected_menu_groups)
+                                        <div class="mt-1 space-y-1 text-xs text-stone-600">
+                                            @foreach ($item->selected_menu_groups as $group)
+                                                <div>
+                                                    <strong>{{ $group['name'] }} ({{ $group['percentage'] }}%)</strong>:
+                                                    {{ implode(', ', $group['menus']) }}
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @elseif ($item->selected_menu_names)
                                         <div class="mt-1 text-xs text-stone-600">
                                             Menu pilihan: {{ implode(', ', $item->selected_menu_names) }}
                                         </div>
@@ -149,6 +159,22 @@
                         @endforeach
                     </tbody>
                     <tfoot class="border-t-2 border-stone-200 font-bold">
+                        <tr>
+                            <td colspan="3" class="pt-3 text-right text-stone-700">Subtotal Item:</td>
+                            <td class="pt-3 text-right text-stone-900">{{ $rp($itemsSubtotal) }}</td>
+                        </tr>
+                        @if ($order->fee_amount > 0)
+                            <tr>
+                                <td colspan="3" class="pt-2 text-right text-stone-700">Potongan Fee:</td>
+                                <td class="pt-2 text-right text-red-700">- {{ $rp($order->fee_amount) }}</td>
+                            </tr>
+                        @endif
+                        @if ($order->ongkir_amount > 0)
+                            <tr>
+                                <td colspan="3" class="pt-2 text-right text-stone-700">Tambahan Ongkir:</td>
+                                <td class="pt-2 text-right text-stone-900">+ {{ $rp($order->ongkir_amount) }}</td>
+                            </tr>
+                        @endif
                         <tr>
                             <td colspan="3" class="pt-3 text-right text-stone-700">Total Tagihan:</td>
                             <td class="pt-3 text-right text-lg text-stone-900">{{ $rp($order->total_amount) }}</td>
@@ -163,7 +189,7 @@
             <div class="flex items-center justify-between border-b border-stone-100 pb-3 mb-4">
                 <div>
                     <h2 class="font-bold text-stone-900">Riwayat Pembayaran</h2>
-                    <p class="text-xs text-stone-500">Catatan DP, tambahan, dan pelunasan</p>
+                    <p class="text-xs text-stone-500">Catatan DP, fee, ongkir, pembayaran tambahan, dan pelunasan</p>
                 </div>
             </div>
 
@@ -234,9 +260,9 @@
                         <div>
                             <label class="block text-[11px] font-semibold text-stone-600 mb-1">Tipe Pembayaran</label>
                             <select name="type" class="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-800">
-                                <option value="pelunasan" selected>Pelunasan</option>
-                                <option value="tambahan">Pembayaran Tambahan</option>
-                                <option value="dp">DP (Uang Muka)</option>
+                                @foreach ($paymentTypes as $type => $label)
+                                    <option value="{{ $type }}" @selected($type === 'pelunasan')>{{ $label }}</option>
+                                @endforeach
                             </select>
                         </div>
 

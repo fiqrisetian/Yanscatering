@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\OrderSpreadsheetExport;
 use App\Models\Customer;
 use App\Models\Menu;
 use App\Models\Order;
@@ -9,71 +10,23 @@ use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrderController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Order::with(['customer'])->withSum('payments', 'amount');
-
-        // Search
-        if ($search = $request->string('q')->trim()->toString()) {
-            $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'like', "%{$search}%")
-                    ->orWhere('event_location', 'like', "%{$search}%")
-                    ->orWhereHas('customer', function ($cq) use ($search) {
-                        $cq->where('name', 'like', "%{$search}%")
-                            ->orWhere('phone', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        // Channel filter (Offline vs Online)
         $channel = $request->string('channel')->toString();
-        if ($channel === 'offline') {
-            $query->whereIn('source', ['datang_langsung', 'telepon', 'pelanggan_tetap']);
-        } elseif ($channel === 'online') {
-            $query->whereIn('source', ['whatsapp', 'lainnya']);
-        }
-
-        // Specific Source
-        if ($source = $request->string('source')->toString()) {
-            if (array_key_exists($source, Order::SOURCES)) {
-                $query->where('source', $source);
-            }
-        }
-
-        // Status
-        if ($status = $request->string('status')->toString()) {
-            if (array_key_exists($status, Order::STATUSES)) {
-                $query->where('status', $status);
-            }
-        }
-
-        // Date filter
-        if ($from = $request->string('from')->toString()) {
-            $query->whereDate('event_date', '>=', $from);
-        }
-        if ($to = $request->string('to')->toString()) {
-            $query->whereDate('event_date', '<=', $to);
-        }
-
-        // Sorting
-        $sort = $request->string('sort', 'event_date_desc')->toString();
-        match ($sort) {
-            'event_date_asc' => $query->orderBy('event_date', 'asc'),
-            'created_at_desc' => $query->latest('id'),
-            'total_desc' => $query->orderByDesc('total_amount'),
-            default => $query->orderByDesc('event_date')->latest('id'),
-        };
-
-        $orders = $query->paginate(15)->withQueryString();
+        $source = $request->string('source')->toString();
+        $status = $request->string('status')->toString();
+        $orders = $this->filteredOrders($request)->paginate(15)->withQueryString();
 
         // Payment status filter in-memory if requested (since it's a computed property)
         $payFilter = $request->string('pay')->toString();
@@ -101,6 +54,80 @@ class OrderController extends Controller
         ]);
     }
 
+    public function exportXlsx(Request $request, OrderSpreadsheetExport $spreadsheetExport): StreamedResponse
+    {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
+        $orders = $this->filteredOrders($request)
+            ->with(['items', 'payments'])
+            ->get();
+
+        $from = $request->string('from')->toString() ?: 'semua';
+        $to = $request->string('to')->toString() ?: 'semua';
+        $periodDescription = "Periode tanggal acara: {$from} s/d {$to}";
+
+        return $spreadsheetExport->download(
+            $orders,
+            $periodDescription,
+            "rekap-pesanan-{$from}-sd-{$to}.xlsx",
+        );
+    }
+
+    private function filteredOrders(Request $request): Builder
+    {
+        $query = Order::with(['customer'])->withSum('payments', 'amount');
+
+        if ($search = $request->string('q')->trim()->toString()) {
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('event_location', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($cq) use ($search) {
+                        $cq->where('name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $channel = $request->string('channel')->toString();
+        if ($channel === 'offline') {
+            $query->whereIn('source', ['datang_langsung', 'telepon', 'pelanggan_tetap']);
+        } elseif ($channel === 'online') {
+            $query->whereIn('source', ['whatsapp', 'lainnya']);
+        }
+
+        if ($source = $request->string('source')->toString()) {
+            if (array_key_exists($source, Order::SOURCES)) {
+                $query->where('source', $source);
+            }
+        }
+
+        if ($status = $request->string('status')->toString()) {
+            if (array_key_exists($status, Order::STATUSES)) {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($from = $request->string('from')->toString()) {
+            $query->whereDate('event_date', '>=', $from);
+        }
+        if ($to = $request->string('to')->toString()) {
+            $query->whereDate('event_date', '<=', $to);
+        }
+
+        $sort = $request->string('sort', 'event_date_desc')->toString();
+        match ($sort) {
+            'event_date_asc' => $query->orderBy('event_date', 'asc'),
+            'created_at_desc' => $query->latest('id'),
+            'total_desc' => $query->orderByDesc('total_amount'),
+            default => $query->orderByDesc('event_date')->latest('id'),
+        };
+
+        return $query;
+    }
+
     public function create()
     {
         $customers = Customer::orderBy('name')->get();
@@ -120,6 +147,8 @@ class OrderController extends Controller
 
     public function store(Request $request)
     {
+        $this->normalizeSubmittedPackageMenuOptions($request);
+
         $rules = [
             'customer_mode' => 'required|in:existing,new',
             'customer_id' => 'required_if:customer_mode,existing|nullable|exists:customers,id',
@@ -136,6 +165,8 @@ class OrderController extends Controller
             'event_schedule' => 'nullable|string|max:2000',
             'participant_count' => 'nullable|integer|min:1',
             'notes' => 'nullable|string',
+            'fee_amount' => 'nullable|integer|min:0',
+            'ongkir_amount' => 'nullable|integer|min:0',
 
             'items' => 'required|array|min:1',
             'items.*' => 'required|array:type,id,price,qty,service_label,service_date,service_time,menu_options',
@@ -274,6 +305,7 @@ class OrderController extends Controller
                     $subtotal = $price * $qty;
                     $total += $subtotal;
                     $selectedMenuNames = null;
+                    $selectedMenuGroups = [];
 
                     if (! $isMenu && ! empty($itemData['menu_options'])) {
                         $selectedMenuNames = $itemData['menu_options'];
@@ -284,6 +316,7 @@ class OrderController extends Controller
                                 ]);
                             }
                         }
+                        $selectedMenuGroups = $sellable->selectedMenuGroups($selectedMenuNames);
                     }
 
                     $order->items()->create([
@@ -298,15 +331,30 @@ class OrderController extends Controller
                         'service_date' => ($itemData['service_date'] ?? null) ?: $validated['event_date'],
                         'service_time' => $itemData['service_time'] ?? null,
                         'selected_menu_names' => $selectedMenuNames,
+                        'selected_menu_groups' => $selectedMenuGroups !== [] ? $selectedMenuGroups : null,
                     ]);
                 }
 
-                $order->update(['total_amount' => $total]);
+                $feeAmount = (int) ($validated['fee_amount'] ?? 0);
+                $ongkirAmount = (int) ($validated['ongkir_amount'] ?? 0);
+
+                if ($feeAmount > $total) {
+                    throw ValidationException::withMessages([
+                        'fee_amount' => 'Potongan fee tidak boleh melebihi subtotal item.',
+                    ]);
+                }
+
+                $totalAfterAdjustments = $total - $feeAmount + $ongkirAmount;
+                $order->update([
+                    'fee_amount' => $feeAmount,
+                    'ongkir_amount' => $ongkirAmount,
+                    'total_amount' => $totalAfterAdjustments,
+                ]);
 
                 // Handle immediate payment (DP / Tunai saat buat pesanan)
                 if ($request->boolean('record_payment') && ! empty($validated['payment_amount'])) {
                     $paidAmount = (int) $validated['payment_amount'];
-                    $type = $paidAmount >= $total ? 'pelunasan' : 'dp';
+                    $type = $paidAmount >= $totalAfterAdjustments ? 'pelunasan' : 'dp';
 
                     $order->payments()->create([
                         'type' => $type,
@@ -343,6 +391,7 @@ class OrderController extends Controller
         return view('orders.show', [
             'order' => $order,
             'paymentMethods' => Payment::METHODS,
+            'paymentTypes' => Payment::TYPES,
             'statuses' => Order::STATUSES,
         ]);
     }
@@ -396,6 +445,8 @@ class OrderController extends Controller
 
     public function update(Request $request, Order $order)
     {
+        $this->normalizeSubmittedPackageMenuOptions($request);
+
         $currentItems = $order->items()->get()->keyBy('id');
         $submittedItems = $request->input('items', []);
         $packageIds = collect(is_array($submittedItems) ? $submittedItems : [])
@@ -418,6 +469,8 @@ class OrderController extends Controller
             'status' => 'required|in:'.implode(',', array_keys(Order::STATUSES)),
             'notes' => 'nullable|string',
             'payment_notes' => 'nullable|string|max:255',
+            'fee_amount' => 'nullable|integer|min:0',
+            'ongkir_amount' => 'nullable|integer|min:0',
             'items' => 'required|array|min:1',
             'items.*' => 'required|array:item_id,type,id,item_name,item_description,unit_price,qty,service_label,service_date,service_time,menu_options',
             'items.*.item_id' => ['nullable', 'integer', Rule::exists('order_items', 'id')->where('order_id', $order->id)],
@@ -482,7 +535,10 @@ class OrderController extends Controller
             if ($sameCatalogEntry) {
                 $availableMenuOptions = array_values(array_unique([
                     ...$availableMenuOptions,
-                    ...($existingItem->selected_menu_names ?? []),
+                    ...array_map(
+                        static fn (string $menu): string => Package::normalizeMenuOption($menu),
+                        $existingItem->selected_menu_names ?? []
+                    ),
                 ]));
             }
 
@@ -543,6 +599,9 @@ class OrderController extends Controller
                 $selectedMenuNames = $isPackage && ! empty($itemData['menu_options'])
                     ? $itemData['menu_options']
                     : null;
+                $selectedMenuGroups = $isPackage && $selectedMenuNames !== null
+                    ? $sellable->selectedMenuGroups($selectedMenuNames)
+                    : [];
 
                 if ($isPackage && $selectedMenuNames !== null) {
                     $availableMenuOptions = $sellable->menu_options;
@@ -550,7 +609,10 @@ class OrderController extends Controller
                     if ($sameCatalogEntry) {
                         $availableMenuOptions = array_merge(
                             $availableMenuOptions,
-                            $existingItem->selected_menu_names ?? []
+                            array_map(
+                                static fn (string $menu): string => Package::normalizeMenuOption($menu),
+                                $existingItem->selected_menu_names ?? []
+                            )
                         );
                     }
 
@@ -579,6 +641,7 @@ class OrderController extends Controller
                     'service_date' => $itemData['service_date'] ?? null,
                     'service_time' => $itemData['service_time'] ?? null,
                     'selected_menu_names' => $selectedMenuNames,
+                    'selected_menu_groups' => $selectedMenuGroups !== [] ? $selectedMenuGroups : null,
                 ];
 
                 if ($existingItem !== null) {
@@ -588,6 +651,15 @@ class OrderController extends Controller
                     $newItem = $order->items()->create($attributes);
                     $retainedItemIds[] = $newItem->id;
                 }
+            }
+
+            $feeAmount = (int) ($validated['fee_amount'] ?? 0);
+            $ongkirAmount = (int) ($validated['ongkir_amount'] ?? 0);
+
+            if ($feeAmount > $total) {
+                throw ValidationException::withMessages([
+                    'fee_amount' => 'Potongan fee tidak boleh melebihi subtotal item.',
+                ]);
             }
 
             $order->items()->whereNotIn('id', $retainedItemIds)->delete();
@@ -603,12 +675,38 @@ class OrderController extends Controller
                 'status' => $validated['status'],
                 'notes' => $validated['notes'] ?? null,
                 'payment_notes' => $validated['payment_notes'] ?? null,
-                'total_amount' => $total,
+                'fee_amount' => $feeAmount,
+                'ongkir_amount' => $ongkirAmount,
+                'total_amount' => $total - $feeAmount + $ongkirAmount,
             ]);
         });
 
         return redirect()->route('orders.index')
             ->with('success', "Pesanan {$order->order_number} berhasil diperbarui.");
+    }
+
+    private function normalizeSubmittedPackageMenuOptions(Request $request): void
+    {
+        $items = $request->input('items');
+
+        if (! is_array($items)) {
+            return;
+        }
+
+        foreach ($items as $index => $item) {
+            if (! is_array($item) || ! is_array($item['menu_options'] ?? null)) {
+                continue;
+            }
+
+            $items[$index]['menu_options'] = array_map(
+                static fn (mixed $menu): mixed => is_string($menu)
+                    ? Package::normalizeMenuOption($menu)
+                    : $menu,
+                $item['menu_options']
+            );
+        }
+
+        $request->merge(['items' => $items]);
     }
 
     public function updateStatus(Request $request, Order $order)

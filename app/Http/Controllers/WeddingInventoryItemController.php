@@ -146,6 +146,20 @@ class WeddingInventoryItemController extends Controller
     }
 
     /**
+     * @return list<string>
+     */
+    private function splitChecklistLine(string $line): array
+    {
+        foreach ([',', '/', '|', "\t"] as $separator) {
+            if (str_contains($line, $separator)) {
+                return explode($separator, $line, 3);
+            }
+        }
+
+        return [$line];
+    }
+
+    /**
      * @return array<int, array{item_name: string, required_quantity: string, notes: ?string}>
      */
     private function parseItemsText(string $itemsText, int $groupIndex): array
@@ -165,7 +179,7 @@ class WeddingInventoryItemController extends Controller
                 ]);
             }
 
-            $parts = preg_split('/\||\t/', $line, 3);
+            $parts = $this->splitChecklistLine($line);
             $items[] = [
                 'item_name' => trim($parts[0]),
                 'required_quantity' => trim($parts[1] ?? '') ?: 'Secukupnya',

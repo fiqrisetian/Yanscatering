@@ -28,6 +28,10 @@ class DivisionAccountController extends Controller
             $query->where('is_active', true);
         } elseif ($status === 'inactive') {
             $query->where('is_active', false);
+        } elseif ($status === 'pending') {
+            $query->where('registration_status', User::REGISTRATION_PENDING);
+        } elseif ($status === 'rejected') {
+            $query->where('registration_status', User::REGISTRATION_REJECTED);
         }
 
         $module = $request->string('module')->toString();
@@ -52,6 +56,7 @@ class DivisionAccountController extends Controller
                 'total' => (clone $baseQuery)->count(),
                 'active' => (clone $baseQuery)->where('is_active', true)->count(),
                 'inactive' => (clone $baseQuery)->where('is_active', false)->count(),
+                'pending' => (clone $baseQuery)->where('registration_status', User::REGISTRATION_PENDING)->count(),
             ],
             'adminCount' => User::query()->where('role', User::ROLE_ADMIN)->count(),
         ]);
@@ -129,6 +134,32 @@ class DivisionAccountController extends Controller
         $statusLabel = $division->is_active ? 'diaktifkan' : 'dinonaktifkan';
 
         return back()->with('success', "Akun divisi {$division->division_name} berhasil {$statusLabel}.");
+    }
+
+    public function approve(User $division): RedirectResponse
+    {
+        abort_unless($division->isDivision(), 404);
+
+        $division->update([
+            'registration_status' => User::REGISTRATION_APPROVED,
+            'is_active' => true,
+            'permissions' => $division->permissions ?? ['tasks'],
+        ]);
+
+        return back()->with('success', "Pendaftaran {$division->name} dari divisi {$division->division_name} telah disetujui.");
+    }
+
+    public function reject(User $division): RedirectResponse
+    {
+        abort_unless($division->isDivision(), 404);
+
+        $division->update([
+            'registration_status' => User::REGISTRATION_REJECTED,
+            'is_active' => false,
+            'permissions' => null,
+        ]);
+
+        return back()->with('success', "Pendaftaran {$division->name} dari divisi {$division->division_name} telah ditolak.");
     }
 
     public function destroy(Request $request, User $division): RedirectResponse

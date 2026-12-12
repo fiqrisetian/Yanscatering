@@ -28,7 +28,7 @@ class DivisionTaskTest extends TestCase
             'title' => 'Siapkan Peralatan Prasmanan Gedung',
             'description' => 'Muat ke mobil box jam 06.00 WIB.',
             'due_date' => now()->addDays(2)->toDateString(),
-            'items_text' => "Chafing dish | 8 unit\nPiring keramik | 300 pcs | Cek kondisi tidak retak",
+            'items_text' => "Chafing dish, 8 unit\nPiring keramik, 300 pcs, Cek kondisi tidak retak",
         ]);
 
         $task = DivisionTask::with('items')->firstOrFail();

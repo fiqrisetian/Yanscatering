@@ -27,6 +27,18 @@ class LoginController extends Controller
         if (Auth::validate($credentials)) {
             $user = User::where('email', $credentials['email'])->first();
 
+            if ($user instanceof User && $user->registration_status === User::REGISTRATION_PENDING) {
+                return back()
+                    ->withErrors(['email' => 'Pendaftaran Anda masih menunggu persetujuan Admin.'])
+                    ->onlyInput('email');
+            }
+
+            if ($user instanceof User && $user->registration_status === User::REGISTRATION_REJECTED) {
+                return back()
+                    ->withErrors(['email' => 'Pendaftaran akun ini ditolak oleh Admin.'])
+                    ->onlyInput('email');
+            }
+
             if ($user instanceof User && ! $user->is_active) {
                 return back()
                     ->withErrors(['email' => 'Akun divisi ini sedang dinonaktifkan oleh Admin.'])

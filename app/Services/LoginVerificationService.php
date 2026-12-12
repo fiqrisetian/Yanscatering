@@ -17,6 +17,7 @@ class LoginVerificationService
         $request->session()->put('login_verification', [
             'user_id' => $user->id,
             'code_hash' => Hash::make($code),
+            'development_code' => app()->isLocal() ? $code : null,
             'expires_at' => now()->addMinutes(10)->timestamp,
             'sent_at' => now()->timestamp,
             'remember' => $remember,

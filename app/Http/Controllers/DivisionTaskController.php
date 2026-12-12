@@ -705,6 +705,20 @@ class DivisionTaskController extends Controller
     }
 
     /**
+     * @return list<string>
+     */
+    private function splitChecklistLine(string $line): array
+    {
+        foreach ([',', '/', '|', "\t"] as $separator) {
+            if (str_contains($line, $separator)) {
+                return explode($separator, $line, 3);
+            }
+        }
+
+        return [$line];
+    }
+
+    /**
      * @return list<array{item_name: string, quantity: ?string, notes: ?string, is_prepared: bool}>
      */
     private function parseItemsText(string $itemsText): array
@@ -718,9 +732,7 @@ class DivisionTaskController extends Controller
                 continue;
             }
 
-            $parts = str_contains($trimmed, '|')
-                ? explode('|', $trimmed, 3)
-                : explode("\t", $trimmed, 3);
+            $parts = $this->splitChecklistLine($trimmed);
 
             $name = trim($parts[0]);
             if ($name === '') {

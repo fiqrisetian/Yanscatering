@@ -29,7 +29,12 @@ class TwoFactorController extends Controller
             return redirect()->route('login');
         }
 
-        return view('auth.verify', ['email' => $user->email]);
+        return view('auth.verify', [
+            'email' => $user->email,
+            'developmentCode' => app()->isLocal()
+                ? ($verification['development_code'] ?? null)
+                : null,
+        ]);
     }
 
     public function verify(Request $request): RedirectResponse

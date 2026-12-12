@@ -467,8 +467,8 @@
                                 </div>
                                 <div class="mt-3">
                                     <label class="mb-1 block text-xs font-semibold text-stone-600">Daftar barang</label>
-                                    <textarea name="groups[{{ $groupIndex }}][items_text]" rows="5" maxlength="20000" required placeholder="Tisu Joli | 8&#10;Trash bag sampah | 1 pax&#10;Plastik bening besar | 10 lembar | Cadangan antisipasi hujan" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">{{ $group['items_text'] ?? '' }}</textarea>
-                                    <p class="mt-1 text-xs text-stone-500">Satu barang per baris: Nama | Kebutuhan | Keterangan. Bisa juga tempel kolom dari Excel (tab). Tanpa kebutuhan, otomatis “Secukupnya”.</p>
+                                    <textarea name="groups[{{ $groupIndex }}][items_text]" rows="5" maxlength="20000" required placeholder="Tisu Joli, 8&#10;Trash bag sampah, 1 pax&#10;Plastik bening besar, 10 lembar, Cadangan antisipasi hujan" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">{{ $group['items_text'] ?? '' }}</textarea>
+                                    <p class="mt-1 text-xs text-stone-500">Satu barang per baris: Nama, Kebutuhan, Keterangan. Pemisah /, koma, |, atau tab juga didukung. Tanpa kebutuhan, otomatis “Secukupnya”.</p>
                                     @if ($errors->has("groups.$groupIndex.items_text"))
                                         @foreach ($errors->get("groups.$groupIndex.items_text") as $error)
                                             <p class="mt-1 text-xs font-medium text-red-600">{{ $error }}</p>
@@ -518,8 +518,8 @@
                         </div>
                         <div class="mt-3">
                             <label class="mb-1 block text-xs font-semibold text-stone-600">Daftar barang</label>
-                            <textarea name="groups[__INDEX__][items_text]" rows="5" maxlength="20000" required placeholder="Nama barang | kebutuhan | keterangan" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
-                            <p class="mt-1 text-xs text-stone-500">Satu barang per baris; kolom bisa dipisah dengan | atau tab.</p>
+                            <textarea name="groups[__INDEX__][items_text]" rows="5" maxlength="20000" required placeholder="Nama barang, kebutuhan, keterangan" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"></textarea>
+                            <p class="mt-1 text-xs text-stone-500">Satu barang per baris; kolom bisa dipisah dengan koma, /, |, atau tab.</p>
                         </div>
                     </div>
                 </template>

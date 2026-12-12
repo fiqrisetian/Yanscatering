@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SocialiteController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CustomerController;
@@ -21,6 +22,8 @@ Route::redirect('/', '/admin/dashboard')->name('home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::get('/register', [RegisterController::class, 'show'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:6,1');
     Route::get('/login/verify', [TwoFactorController::class, 'show'])->name('login.verify');
     Route::post('/login/verify', [TwoFactorController::class, 'verify'])->middleware('throttle:10,1')->name('login.verify.store');
@@ -135,6 +138,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/divisions/{division}/edit', [DivisionAccountController::class, 'edit'])->name('divisions.edit');
             Route::put('/divisions/{division}', [DivisionAccountController::class, 'update'])->name('divisions.update');
             Route::patch('/divisions/{division}/toggle-status', [DivisionAccountController::class, 'toggleStatus'])->name('divisions.toggle-status');
+            Route::patch('/divisions/{division}/approve', [DivisionAccountController::class, 'approve'])->name('divisions.approve');
+            Route::patch('/divisions/{division}/reject', [DivisionAccountController::class, 'reject'])->name('divisions.reject');
             Route::delete('/divisions/{division}', [DivisionAccountController::class, 'destroy'])->name('divisions.destroy');
         });
     });

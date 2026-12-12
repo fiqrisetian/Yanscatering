@@ -240,13 +240,13 @@ class WeddingManagementTest extends TestCase
                     'name' => 'Plastik & Consumable',
                     'description' => 'Bahan habis pakai untuk operasional wedding',
                     'division_assignment_id' => $division->id,
-                    'items_text' => "Nampan saji | 8 pcs | Pastikan tidak ada yang tertinggal.\nSendok\t100 pcs\nKain lap",
+                    'items_text' => "Nampan saji, 8 pcs, Pastikan tidak ada yang tertinggal.\nSendok\t100 pcs\nKain lap",
                 ],
                 [
                     'name' => 'Peralatan Service',
                     'description' => 'Alat bantu untuk tim service',
                     'division_assignment_id' => $serviceDivision->id,
-                    'items_text' => 'Sarung tangan | 12 pasang',
+                    'items_text' => 'Sarung tangan, 12 pasang',
                 ],
             ],
         ];

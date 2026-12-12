@@ -70,6 +70,47 @@ class CateringAppTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_division_can_register_and_wait_for_admin_approval(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Buat akun divisi');
+
+        $this->post(route('register'), [
+            'name' => 'Petugas Dapur',
+            'division_name' => 'Divisi Dapur',
+            'email' => 'dapur@example.com',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHas('registration_success');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'dapur@example.com',
+            'role' => User::ROLE_DIVISION,
+            'registration_status' => User::REGISTRATION_PENDING,
+            'is_active' => false,
+        ]);
+    }
+
+    public function test_pending_division_cannot_log_in_before_admin_approval(): void
+    {
+        $user = User::factory()->division()->create([
+            'email' => 'pending@example.com',
+            'password' => 'Password123!',
+            'is_active' => false,
+            'registration_status' => User::REGISTRATION_PENDING,
+        ]);
+
+        $this->post(route('login'), [
+            'email' => $user->email,
+            'password' => 'Password123!',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
     public function test_login_verification_rejects_wrong_code(): void
     {
         $user = User::factory()->create();
@@ -78,6 +119,7 @@ class CateringAppTest extends TestCase
             'login_verification' => [
                 'user_id' => $user->id,
                 'code_hash' => Hash::make('123456'),
+                'development_code' => app()->isLocal() ? '123456' : null,
                 'expires_at' => now()->addMinutes(10)->timestamp,
                 'sent_at' => now()->timestamp,
                 'remember' => false,

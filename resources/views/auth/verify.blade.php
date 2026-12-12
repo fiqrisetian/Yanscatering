@@ -5,38 +5,65 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Verifikasi Login | {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 </head>
-<body style="min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;padding:1.5rem;background:#f5f5f4;font-family:Arial,sans-serif;color:#1c1917;">
-    <main style="width:100%;max-width:420px;background:#fff;border-radius:24px;padding:2.25rem;border:1px solid #e7e5e4;box-shadow:0 20px 40px -15px rgba(28,25,23,.15);box-sizing:border-box;">
-        <h1 style="margin:0 0 .5rem;font-size:1.5rem;">Verifikasi Login</h1>
-        <p style="margin:0 0 1.25rem;color:#57534e;font-size:.875rem;">
-            Masukkan kode 6 digit yang dikirim ke <strong>{{ $email }}</strong>.
-        </p>
+<body class="min-h-screen bg-[#fff8f1] text-[#2b211c] antialiased" style="font-family:'DM Sans',sans-serif;">
+    <main class="flex min-h-screen items-center justify-center px-5 py-8">
+        <div class="w-full max-w-[430px]">
+            <div class="mb-6 flex items-center justify-center gap-3">
+                <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}" class="h-12 w-12 rounded-full border border-[#dde4df] bg-white object-cover">
+                <p class="font-['DM_Serif_Display'] text-xl">{{ config('app.name') }}</p>
+            </div>
 
-        @if (session('status'))
-            <p style="color:#15803d;font-size:.875rem;">{{ session('status') }}</p>
-        @endif
+            <div class="rounded-[28px] border border-white/80 bg-white px-6 py-8 shadow-[0_24px_70px_-32px_rgba(23,42,33,.32)] sm:px-9 sm:py-10">
+                <div class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf3ef] text-[#315842]">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="18" height="11" x="3" y="11" rx="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                </div>
+                <header class="mb-7 text-center">
+                    <h1 class="font-['DM_Serif_Display'] text-[34px] leading-tight">Verifikasi Login</h1>
+                    <p class="mt-2 text-sm leading-6 text-[#748078]">
+                        Masukkan kode 6 digit yang dikirim ke<br><strong class="text-[#34483d]">{{ $email }}</strong>
+                    </p>
+                </header>
 
-        <form method="POST" action="{{ route('login.verify.store') }}">
-            @csrf
-            <label for="code" style="display:block;margin-bottom:.45rem;font-size:.825rem;font-weight:600;">Kode Verifikasi</label>
-            <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-                   pattern="[0-9]{6}" required autofocus
-                   style="width:100%;box-sizing:border-box;padding:.75rem;border:1.5px solid #e7e5e4;border-radius:12px;font-size:1.25rem;letter-spacing:.35em;text-align:center;">
-            @error('code')
-                <p style="color:#dc2626;font-size:.75rem;">{{ $message }}</p>
-            @enderror
-            <button type="submit" style="width:100%;margin-top:1rem;padding:.8rem;border:none;border-radius:12px;background:#ea580c;color:#fff;font-weight:600;cursor:pointer;">
-                Verifikasi dan Masuk
-            </button>
-        </form>
+                @if (session('status'))
+                    <p class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-center text-sm text-green-700">{{ session('status') }}</p>
+                @endif
 
-        <form method="POST" action="{{ route('login.verify.resend') }}" style="text-align:center;margin-top:1rem;">
-            @csrf
-            <button type="submit" style="border:none;background:none;color:#ea580c;cursor:pointer;text-decoration:underline;">
-                Kirim ulang kode
-            </button>
-        </form>
+                @if (app()->isLocal() && $developmentCode)
+                    <div class="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-center">
+                        <p class="text-xs font-semibold text-orange-700">Kode untuk development</p>
+                        <p class="mt-1 text-2xl font-bold tracking-[0.25em] text-[#c85d28]">{{ $developmentCode }}</p>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('login.verify.store') }}" class="grid gap-4">
+                    @csrf
+                    <label for="code" class="text-center text-sm font-semibold text-[#34483d]">Kode Verifikasi</label>
+                    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                           pattern="[0-9]{6}" required autofocus
+                           class="h-14 w-full rounded-xl border border-[#dde4df] bg-[#fafbf9] px-4 text-center text-2xl font-bold tracking-[0.35em] text-[#172a21] outline-none transition focus:border-[#547660] focus:bg-white focus:ring-4 focus:ring-[#547660]/10">
+                    @error('code')
+                        <p class="text-center text-xs font-medium text-red-600">{{ $message }}</p>
+                    @enderror
+                    <button type="submit" class="h-12 w-full rounded-xl bg-[#315842] text-sm font-bold text-white shadow-[0_12px_24px_-12px_rgba(49,88,66,.75)] transition hover:bg-[#264936] focus:outline-none focus:ring-4 focus:ring-[#547660]/20">
+                        Verifikasi dan Masuk
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('login.verify.resend') }}" class="mt-5 text-center">
+                    @csrf
+                    <button type="submit" class="text-sm font-semibold text-[#315842] underline-offset-4 hover:underline">
+                        Kirim ulang kode
+                    </button>
+                </form>
+            </div>
+        </div>
     </main>
 </body>
 </html>

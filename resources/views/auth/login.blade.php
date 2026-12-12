@@ -3,223 +3,155 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172a21">
     <title>Masuk | {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="preconnect" href="https://googleapis.com">
-    <link rel="preconnect" href="https://gstatic.com" crossorigin>
-    <link href="https://googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: radial-gradient(circle at top right, #fff7ed 0%, #f5f5f4 45%, #e7e5e4 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1.5rem;
-            margin: 0;
-            color: #1c1917;
-        }
-        .login-card {
-            width: 100%;
-            max-width: 420px;
-            background: #ffffff;
-            border-radius: 24px;
-            border: 1px solid rgba(231, 229, 228, 0.9);
-            box-shadow: 0 20px 40px -15px rgba(28, 25, 23, 0.08), 0 4px 12px -2px rgba(28, 25, 23, 0.04);
-            padding: 2.5rem 2.25rem;
-            position: relative;
-            overflow: hidden;
-        }
-        .login-card::before {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 5px;
-            background: linear-gradient(90deg, #ea580c, #f97316, #fb923c);
-        }
-        .logo-wrapper {
-            width: 76px;
-            height: 76px;
-            margin: 0 auto 1rem;
-            padding: 4px;
-            border-radius: 9999px;
-            background: linear-gradient(135deg, #ffedd5, #fed7aa);
-            box-shadow: 0 8px 16px -4px rgba(234, 88, 12, 0.18);
-        }
-        .logo-wrapper img {
-            width: 100%;
-            height: 100%;
-            border-radius: 9999px;
-            object-fit: cover;
-            background: #fff;
-            display: block;
-        }
-        .input-group {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-        .input-icon {
-            position: absolute;
-            left: 14px;
-            color: #a8a29e;
-            pointer-events: none;
-            display: flex;
-        }
-        .custom-input {
-            width: 100%;
-            padding: 0.72rem 2.6rem 0.72rem 2.6rem;
-            font-size: 0.875rem;
-            color: #1c1917;
-            background-color: #fafaf9;
-            border: 1.5px solid #e7e5e4;
-            border-radius: 12px;
-            transition: all 0.2s ease;
-            box-sizing: border-box;
-        }
-        .custom-input:focus {
-            outline: none;
-            background-color: #ffffff;
-            border-color: #ea580c;
-            box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.12);
-        }
-        .custom-input:focus + .input-icon,
-        .input-group:focus-within .input-icon {
-            color: #ea580c;
-        }
-        .toggle-pw {
-            position: absolute;
-            right: 12px;
-            background: none;
-            border: none;
-            color: #78716c;
-            cursor: pointer;
-            padding: 4px;
-            display: flex;
-            align-items: center;
-        }
-        .toggle-pw:hover {
-            color: #1c1917;
-        }
-        .btn-submit {
-            width: 100%;
-            padding: 0.8rem 1rem;
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: #ffffff;
-            background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            box-shadow: 0 10px 20px -6px rgba(234, 88, 12, 0.45);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-            margin-top: 0.5rem;
-        }
-        .btn-submit:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 14px 24px -6px rgba(234, 88, 12, 0.55);
-        }
-        .btn-submit:active {
-            transform: translateY(0);
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 </head>
-<body class="antialiased">
+<body class="min-h-screen bg-[#fff8f1] text-[#2b211c] antialiased">
+    <main class="grid min-h-screen lg:grid-cols-[1.08fr_0.92fr]">
+        <section class="relative hidden overflow-hidden bg-[#3a2015] lg:block">
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(210,180,118,.18),transparent_28%),radial-gradient(circle_at_80%_80%,rgba(86,126,96,.28),transparent_30%)]"></div>
+            <div class="absolute inset-0 opacity-[0.08]" style="background-image:url(&quot;data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1'%3E%3Cpath d='M32 4v56M4 32h56M14 14l36 36M50 14L14 50'/%3E%3C/g%3E%3C/svg%3E&quot;)"></div>
 
-    <form method="POST" action="{{ route('login') }}" class="login-card">
-        @csrf
+            <div class="relative flex h-full flex-col justify-between p-12 xl:p-16">
+                <div class="flex items-center gap-3">
+                    <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}" class="h-12 w-12 rounded-full border border-white/20 bg-white object-cover">
+                    <div>
+                        <p class="font-['DM_Serif_Display'] text-xl leading-none text-white">{{ config('app.name', 'Yans Catering') }}</p>
+                        <p class="mt-1 text-xs font-medium tracking-[0.18em] text-[#d6dfd8] uppercase">Admin Portal</p>
+                    </div>
+                </div>
 
-        <!-- Header -->
-        <div style="text-align: center; margin-bottom: 1.75rem;">
-            <div class="logo-wrapper">
-                <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}">
+                <div class="max-w-xl pb-6">
+                    <p class="mb-5 text-sm font-semibold tracking-[0.22em] text-[#d4b776] uppercase">Kelola dengan tenang</p>
+                    <h2 class="font-['DM_Serif_Display'] text-5xl leading-[1.08] text-white xl:text-6xl">
+                        Setiap acara, tertata dari awal hingga selesai.
+                    </h2>
+                    <p class="mt-6 max-w-lg text-base leading-7 text-[#cbd5ce]">
+                        Pantau pesanan, pembayaran, divisi lapangan, dan jadwal catering dalam satu ruang kerja yang terintegrasi.
+                    </p>
+                </div>
+
+                <p class="text-xs text-[#aebbb2]">&copy; {{ date('Y') }} {{ config('app.name') }}. Seluruh hak cipta dilindungi.</p>
             </div>
-            <div class="font-bold text-stone-900 leading-tight">{{ config('app.name', 'Yans Catering') }}</div>
-            
-            
+        </section>
 
-            <h1 style="margin: 0.65rem 0 0.25rem; font-size: 1.5rem; font-weight: 700; color: #1c1917; letter-spacing: -0.02em;">
-                Masuk Admin
-            </h1>
-            <p style="margin: 0; font-size: 0.825rem; color: #78716c;">
-                Silakan masuk dengan akun Admin atau login Divisi
-            </p>
-        </div>
+        <section class="flex min-h-screen items-center justify-center px-5 py-8 sm:px-8 lg:px-12">
+            <div class="w-full max-w-[430px]">
+                <div class="mb-8 flex items-center gap-3 lg:hidden">
+                    <img src="{{ asset('images/logo.webp') }}" alt="Logo {{ config('app.name') }}" class="h-11 w-11 rounded-full border border-[#dfe5df] bg-white object-cover">
+                    <div>
+                        <p class="font-['DM_Serif_Display'] text-lg leading-none">{{ config('app.name', 'Yans Catering') }}</p>
+                        <p class="mt-1 text-[10px] font-bold tracking-[0.16em] text-[#718078] uppercase">Admin Portal</p>
+                    </div>
+                </div>
 
-        <!-- Email / ID Admin -->
-        <div style="margin-bottom: 1.15rem;">
-            <label for="email" style="display: block; font-size: 0.825rem; font-weight: 600; color: #44403c; margin-bottom: 0.45rem;">
-                Email / ID Admin
-            </label>
-            <div class="input-group">
-                <span class="input-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                </span>
-                <input id="email" 
-                       name="email" 
-                       type="text" 
-                       autocomplete="username" 
-                       value="{{ old('email') }}" 
-                       required 
-                       autofocus
-                       placeholder="Masukan Email"
-                       class="custom-input">
+                <div class="rounded-[28px] border border-white/80 bg-white px-6 py-8 shadow-[0_24px_70px_-32px_rgba(23,42,33,.32)] sm:px-9 sm:py-10">
+                    @if (session('registration_success'))
+                        <div class="mb-6 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-medium text-orange-800">
+                            {{ session('registration_success') }}
+                        </div>
+                    @endif
+
+                    <header class="mb-8">
+                        <p class="mb-2 text-sm font-semibold text-[#b08a3e]">Selamat datang kembali</p>
+                        <h1 class="font-['DM_Serif_Display'] text-[38px] leading-tight text-[#172a21]">Masuk ke akun</h1>
+                        <p class="mt-2 text-sm leading-6 text-[#748078]">Gunakan akun admin atau akun divisi Anda.</p>
+                    </header>
+
+                    <form method="POST" action="{{ route('login') }}" class="grid gap-5">
+                        @csrf
+
+                        <div class="grid gap-2">
+                            <label for="email" class="text-sm font-semibold text-[#34483d]">Email / ID Admin</label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[#94a096]">
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect width="20" height="16" x="2" y="4" rx="2"/>
+                                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                                    </svg>
+                                </span>
+                                <input id="email" 
+                                       name="email" 
+                                       type="text"
+                                       autocomplete="username"
+                                       value="{{ old('email') }}"
+                                       required
+                                       autofocus
+                                       placeholder="nama@yanscatering.com"
+                                       class="h-12 w-full rounded-xl border border-[#dde4df] bg-[#fafbf9] pl-11 pr-4 text-sm text-[#172a21] outline-none transition placeholder:text-[#adb6af] focus:border-[#547660] focus:bg-white focus:ring-4 focus:ring-[#547660]/10">
+                            </div>
+                            @error('email')
+                                <p class="text-xs font-medium text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="grid gap-2">
+                            <label for="password" class="text-sm font-semibold text-[#34483d]">Password</label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-[#94a096]">
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                    </svg>
+                                </span>
+                                <input id="password"
+                                       name="password"
+                                       type="password"
+                                       autocomplete="current-password"
+                                       required
+                                       placeholder="Masukkan password"
+                                       class="h-12 w-full rounded-xl border border-[#dde4df] bg-[#fafbf9] pl-11 pr-12 text-sm text-[#172a21] outline-none transition placeholder:text-[#adb6af] focus:border-[#547660] focus:bg-white focus:ring-4 focus:ring-[#547660]/10">
+                                <button type="button" class="absolute inset-y-0 right-3 flex items-center px-1 text-[#87958c] transition hover:text-[#172a21]" onclick="togglePassword()" aria-label="Tampilkan password">
+                                    <svg id="eye-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            @error('password')
+                                <p class="text-xs font-medium text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <label class="flex w-fit items-center gap-2.5 text-sm text-[#66766d]">
+                            <input type="checkbox" name="remember" class="h-4 w-4 rounded border-[#ccd5cf] text-[#315842] focus:ring-[#547660]/30">
+                            <span>Ingat saya</span>
+                        </label>
+
+                        <button type="submit" class="mt-1 h-12 w-full rounded-xl bg-[#c85d28] text-sm font-bold text-white shadow-[0_12px_24px_-12px_rgba(200,93,40,.75)] transition hover:-translate-y-0.5 hover:bg-[#a9451d] focus:outline-none focus:ring-4 focus:ring-orange-500/20 active:translate-y-0">
+                            Masuk ke Dashboard
+                        </button>
+                    </form>
+
+                    <div class="my-6 flex items-center gap-3">
+                        <div class="h-px grow bg-[#edf0ed]"></div>
+                        <span class="text-xs font-medium text-[#9aa49d]">atau lanjutkan dengan</span>
+                        <div class="h-px grow bg-[#edf0ed]"></div>
+                    </div>
+
+                    <a href="{{ route('auth.redirect') }}" class="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#dde4df] bg-white text-sm font-semibold text-[#34483d] transition hover:border-[#bcc7bf] hover:bg-[#fafbf9] hover:shadow-sm">
+                        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                            <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.714v2.259h2.909c1.701-1.566 2.684-3.875 2.684-6.614Z"/>
+                            <path fill="#34A853" d="M9 18c2.43 0 4.468-.805 5.956-2.181l-2.909-2.259c-.805.54-1.835.86-3.047.86-2.344 0-4.328-1.584-5.037-3.71H.957v2.332A9 9 0 0 0 9 18Z"/>
+                            <path fill="#FBBC05" d="M3.963 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.281-1.71V4.958H.957A9 9 0 0 0 0 9c0 1.452.347 2.827.957 4.042l3.006-2.332Z"/>
+                            <path fill="#EA4335" d="M9 3.58c1.321 0 2.507.454 3.441 1.345l2.582-2.582C13.464.891 11.426 0 9 0A9 9 0 0 0 .957 4.958L3.963 7.29C4.672 5.164 6.656 3.58 9 3.58Z"/>
+                        </svg>
+                        Masuk dengan Google
+                    </a>
+                    <p class="mt-5 text-center text-sm text-[#7b6f66]">
+                        Belum punya akun?
+                        <a href="{{ route('register') }}" class="font-bold text-[#c85d28] underline-offset-4 hover:underline">Daftar sekarang</a>
+                    </p>
+                </div>
+
+                <p class="mt-6 text-center text-xs text-[#8a968f] lg:hidden">&copy; {{ date('Y') }} {{ config('app.name') }}.</p>
             </div>
-            @error('email') 
-                <p style="font-size: 0.75rem; color: #dc2626; margin: 0.35rem 0 0;">{{ $message }}</p> 
-            @enderror
-        </div>
-
-        <!-- Password -->
-        <div style="margin-bottom: 1.15rem;">
-            <label for="password" style="display: block; font-size: 0.825rem; font-weight: 600; color: #44403c; margin-bottom: 0.45rem;">
-                Password
-            </label>
-            <div class="input-group">
-                <span class="input-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </span>
-                <input id="password" 
-                       name="password" 
-                       type="password" 
-                       autocomplete="current-password"
-                       required
-                       placeholder="Masukkan password"
-                       class="custom-input">
-                <button type="button" class="toggle-pw" onclick="togglePassword()" aria-label="Tampilkan password">
-                    <svg id="eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-            </div>
-            @error('password') 
-                <p style="font-size: 0.75rem; color: #dc2626; margin: 0.35rem 0 0;">{{ $message }}</p> 
-            @enderror
-        </div>
-
-        <!-- Ingat Saya -->
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
-            <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.825rem; color: #57534e; cursor: pointer; user-select: none;">
-                <input type="checkbox" name="remember" style="width: 16px; height: 16px; accent-color: #ea580c; border-radius: 4px; cursor: pointer;"> 
-                <span>Ingat saya</span>
-            </label>
-        </div>
-
-        <!-- Tombol Masuk -->
-        <button type="submit" class="btn-submit">
-            Masuk ke Dashboard
-        </button>
-        <div style="text-align: center; margin-top: 1rem;">
-            <a href="{{ route('auth.redirect') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: #ea580c; text-decoration: none; transition: color 0.2s ease;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.35 11.1c-.15-.7-.6-1.3-1.25-1.7l-8.1-5.9c-.75-.55-1.75-.55-2.5 0l-8.1 5.9c-.65.4-1.1 1-1.25 1.7-.15.7-.05 1.45.3 2.05l8.1 12c.35.55 1 .9 1.7.9s1.35-.35 1.7-.9l8.1-12c.35-.6.45-1.35.3-2.05z"/></svg>
-                Masuk dengan Google
-            </a>
-        <!-- Footer Kecil -->
-        <p style="text-align: center; font-size: 0.75rem; color: #a8a29e; margin: 1.5rem 0 0;">
-            &copy; {{ date('Y') }} {{ config('app.name') }}. Admin Portal.
-        </p>
-    </form>
+        </section>
+    </main>
 
     <script>
         function togglePassword() {

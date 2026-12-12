@@ -99,10 +99,10 @@
                         Daftar Barang / Poin yang Harus Disiapkan (Checklist)
                     </label>
                     <textarea id="items_text" name="items_text" rows="6"
-                              placeholder="Chafing dish besar | 8 unit&#10;Piring makan keramik | 300 pcs&#10;Sendok &amp; garpu | 300 pasang&#10;Taplak meja buffet putih | 6 lembar | Pastikan sudah disetrika"
+                              placeholder="Chafing dish besar, 8 unit&#10;Piring makan keramik, 300 pcs&#10;Sendok &amp; garpu, 300 pasang&#10;Taplak meja buffet putih, 6 lembar, Pastikan sudah disetrika"
                               class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 font-mono">{{ old('items_text') }}</textarea>
                     <p class="text-xs text-stone-500 mt-1">
-                        Tulis 1 item per baris dengan format: <span class="font-semibold">Nama Item | Jumlah | Catatan</span> (jumlah dan catatan opsional). Divisi akan mencentang satu per satu item yang sudah siap.
+                        Tulis 1 item per baris dengan format: <span class="font-semibold">Nama Item, Jumlah, Catatan</span> (jumlah dan catatan opsional). Pemisah <span class="font-semibold">/</span>, koma, atau tab juga didukung.
                     </p>
                 </div>
             </div>

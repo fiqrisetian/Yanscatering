@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'division_name', 'permissions', 'is_active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'division_name', 'permissions', 'is_active', 'registration_status'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -21,6 +21,12 @@ class User extends Authenticatable
     public const ROLE_ADMIN = 'admin';
 
     public const ROLE_DIVISION = 'division';
+
+    public const REGISTRATION_PENDING = 'pending';
+
+    public const REGISTRATION_APPROVED = 'approved';
+
+    public const REGISTRATION_REJECTED = 'rejected';
 
     /**
      * Daftar modul/menu yang dapat diatur hak aksesnya oleh Admin.
@@ -122,6 +128,7 @@ class User extends Authenticatable
         'division_name',
         'permissions',
         'is_active',
+        'registration_status',
         'google_id',
         'google_token',
         'google_refresh_token',

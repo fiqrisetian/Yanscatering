@@ -27,10 +27,36 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'role' => User::ROLE_ADMIN,
+            'division_name' => null,
+            'permissions' => null,
+            'is_active' => true,
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Buat akun login divisi dengan daftar hak akses tertentu.
+     *
+     * @param  list<string>  $permissions
+     */
+    public function division(string $divisionName = 'Operasional', array $permissions = ['orders']): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_DIVISION,
+            'division_name' => $divisionName,
+            'permissions' => $permissions,
+            'is_active' => true,
+        ]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_active' => false,
+        ]);
     }
 
     /**

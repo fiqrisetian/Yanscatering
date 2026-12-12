@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Models\WeddingEvent;
+use App\Models\WeddingInventoryItem;
 use App\Models\WeddingTask;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,14 +43,24 @@ class WeddingController extends Controller
         $weddingEvent->load([
             'order.customer',
             'order.items',
-            'divisions' => fn ($query) => $query->orderBy('name'),
+            'divisions' => fn ($query) => $query->with('user:id,name,division_name,email')->orderBy('name'),
             'tasks.division',
+            'inventoryItems.division',
         ]);
         $weddingEvent->order->loadSum('payments', 'amount');
+
+        $divisionAccounts = User::query()
+            ->where('role', User::ROLE_DIVISION)
+            ->where('is_active', true)
+            ->orderBy('division_name')
+            ->orderBy('name')
+            ->get(['id', 'name', 'division_name', 'email']);
 
         return view('weddings.show', [
             'weddingEvent' => $weddingEvent,
             'taskStatuses' => WeddingTask::STATUSES,
+            'inventoryReturnStatuses' => WeddingInventoryItem::RETURN_STATUSES,
+            'divisionAccounts' => $divisionAccounts,
         ]);
     }
 
@@ -57,6 +69,7 @@ class WeddingController extends Controller
         $validated = $request->validate([
             'bride_name' => ['required', 'string', 'max:100'],
             'groom_name' => ['required', 'string', 'max:100'],
+            'loading_schedule' => ['nullable', 'string', 'max:100'],
         ]);
 
         $weddingEvent->update($validated);

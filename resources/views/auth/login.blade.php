@@ -145,7 +145,7 @@
                 Masuk Admin
             </h1>
             <p style="margin: 0; font-size: 0.825rem; color: #78716c;">
-                Silakan masuk untuk mengelola operasional sistem
+                Silakan masuk dengan akun Admin atau login Divisi
             </p>
         </div>
 
@@ -210,7 +210,11 @@
         <button type="submit" class="btn-submit">
             Masuk ke Dashboard
         </button>
-
+        <div style="text-align: center; margin-top: 1rem;">
+            <a href="{{ route('auth.redirect') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: #ea580c; text-decoration: none; transition: color 0.2s ease;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.35 11.1c-.15-.7-.6-1.3-1.25-1.7l-8.1-5.9c-.75-.55-1.75-.55-2.5 0l-8.1 5.9c-.65.4-1.1 1-1.25 1.7-.15.7-.05 1.45.3 2.05l8.1 12c.35.55 1 .9 1.7.9s1.35-.35 1.7-.9l8.1-12c.35-.6.45-1.35.3-2.05z"/></svg>
+                Masuk dengan Google
+            </a>
         <!-- Footer Kecil -->
         <p style="text-align: center; font-size: 0.75rem; color: #a8a29e; margin: 1.5rem 0 0;">
             &copy; {{ date('Y') }} {{ config('app.name') }}. Admin Portal.

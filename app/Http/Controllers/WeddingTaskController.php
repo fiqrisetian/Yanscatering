@@ -26,6 +26,22 @@ class WeddingTaskController extends Controller
             ->with('success', 'Persiapan acara berhasil diperbarui.');
     }
 
+    public function updateChecklist(Request $request, WeddingEvent $weddingEvent, WeddingTask $task): RedirectResponse
+    {
+        $validated = $request->validate([
+            'is_completed' => ['required', 'boolean'],
+        ]);
+
+        $task->update([
+            'status' => $validated['is_completed']
+                ? WeddingTask::STATUS_COMPLETED
+                : WeddingTask::STATUS_NOT_STARTED,
+        ]);
+
+        return redirect()->route('weddings.show', $weddingEvent)
+            ->with('success', 'Ceklis persiapan berhasil diperbarui.');
+    }
+
     public function destroy(WeddingEvent $weddingEvent, WeddingTask $task): RedirectResponse
     {
         $task->delete();

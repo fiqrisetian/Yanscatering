@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Models\WeddingDivisionAssignment;
 use App\Models\WeddingEvent;
 use Illuminate\Http\RedirectResponse;
@@ -49,6 +50,11 @@ class WeddingDivisionController extends Controller
         }
 
         return [
+            'user_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where('role', User::ROLE_DIVISION),
+            ],
             'name' => ['required', 'string', 'max:100', $uniqueName],
             'leader_name' => ['required', 'string', 'max:100'],
             'leader_phone' => ['nullable', 'string', 'max:30'],

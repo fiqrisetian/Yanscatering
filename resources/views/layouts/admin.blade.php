@@ -9,24 +9,27 @@
 </head>
 <body class="bg-stone-100 text-stone-800 antialiased">
 @php
-    $nav = [
-        ['label' => 'Dashboard', 'route' => 'dashboard', 'active' => 'dashboard*'],
-        ['label' => 'Pesanan', 'route' => 'orders.index', 'active' => 'orders*'],
-        ['label' => 'Event Wedding', 'route' => 'weddings.index', 'active' => 'weddings*'],
-        ['label' => 'Pelanggan', 'route' => 'customers.index', 'active' => 'customers*'],
-        ['label' => 'Menu & Paket', 'route' => 'menus.index', 'active' => 'menus*'],
-        ['label' => 'Pembayaran', 'route' => 'payments.index', 'active' => 'payments*'],
-        ['label' => 'Laporan', 'route' => 'reports.index', 'active' => 'reports*'],
-    ];
+    $currentUser = auth()->user();
+    $nav = $currentUser ? array_values($currentUser->accessibleModules()) : [];
+    $hasTasksAccess = $currentUser && $currentUser->hasAccess('tasks');
 @endphp
 <div id="overlay" class="fixed inset-0 z-30 bg-black/40 hidden lg:hidden"></div>
 
+@if ($hasTasksAccess)
+    <div id="offline-sync-config"
+         data-user-id="{{ $currentUser->id }}"
+         data-has-tasks="1"
+         data-snapshot-url="{{ route('tasks.offline-snapshot') }}"
+         data-sync-url="{{ route('tasks.offline-sync') }}"
+         class="hidden"></div>
+@endif
+
 <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto lg:translate-x-0 transition-transform bg-white border-r border-stone-200 flex flex-col p-4 shadow-sm lg:shadow-none">
     <div class="flex items-center gap-3 px-2 py-3 mb-4 border-b border-stone-100 pb-4">
-    <img src="{{ asset('images/logo.webp') }}" 
-         alt="Logo" 
-         style="width: 80px; height: 80px;" 
-         class="rounded-full object-cover shrink-0">
+        <img src="{{ asset('images/logo.webp') }}"
+             alt="Logo"
+             style="width: 80px; height: 80px;"
+             class="rounded-full object-cover shrink-0">
         <div>
             <div class="font-bold text-stone-900 leading-tight">{{ config('app.name', 'Yans Catering') }}</div>
             <div class="text-xs text-stone-500">Manajemen Catering Yans Catering</div>
@@ -35,26 +38,49 @@
 
     <nav class="space-y-1 text-sm flex-1">
         @foreach ($nav as $item)
-            @if ($item['route'])
-                <a href="{{ route($item['route']) }}"
-                   class="flex items-center justify-between rounded-lg px-3 py-2.5 transition-colors {{ request()->routeIs($item['active']) ? 'bg-orange-50 text-orange-700 font-semibold shadow-xs' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900' }}">
-                    <span>{{ $item['label'] }}</span>
-                    @if (request()->routeIs($item['active']))
+            <a href="{{ route($item['route']) }}"
+               class="flex items-center justify-between rounded-lg px-3 py-2.5 transition-colors {{ request()->routeIs($item['active']) ? 'bg-orange-50 text-orange-700 font-semibold shadow-xs' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900' }}">
+                <span>{{ $item['label'] }}</span>
+                @if (request()->routeIs($item['active']))
+                    <span class="w-1.5 h-1.5 rounded-full bg-orange-600"></span>
+                @endif
+            </a>
+        @endforeach
+
+        @if ($currentUser && $currentUser->isAdmin())
+            <div class="pt-4 mt-4 border-t border-stone-100">
+                <div class="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                    Pengaturan Admin
+                </div>
+                <a href="{{ route('divisions.index') }}"
+                   class="flex items-center justify-between rounded-lg px-3 py-2.5 transition-colors {{ request()->routeIs('divisions*') ? 'bg-orange-50 text-orange-700 font-semibold shadow-xs' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900' }}">
+                    <span>Akun & Akses Divisi</span>
+                    @if (request()->routeIs('divisions*'))
                         <span class="w-1.5 h-1.5 rounded-full bg-orange-600"></span>
                     @endif
                 </a>
-            @else
-                <span class="flex items-center justify-between rounded-lg px-3 py-2 text-stone-400 cursor-not-allowed">
-                    {{ $item['label'] }} <span class="text-[10px] uppercase tracking-wide">segera</span>
-                </span>
-            @endif
-        @endforeach
+            </div>
+        @endif
     </nav>
 
     <div class="border-t border-stone-200 pt-3 text-sm">
-        <div class="px-2 mb-2">
-            <div class="font-medium truncate text-stone-900">{{ auth()->user()->name }}</div>
-            <div class="text-xs text-stone-500 truncate">{{ auth()->user()->email }}</div>
+        <div class="px-2 mb-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+                <div class="font-medium truncate text-stone-900">{{ $currentUser->name }}</div>
+                @if ($currentUser->isAdmin())
+                    <span class="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                        Admin
+                    </span>
+                @else
+                    <span class="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
+                        Divisi
+                    </span>
+                @endif
+            </div>
+            @if ($currentUser->isDivision() && $currentUser->division_name)
+                <div class="text-xs font-medium text-sky-700 truncate">Divisi: {{ $currentUser->division_name }}</div>
+            @endif
+            <div class="text-xs text-stone-500 truncate">{{ $currentUser->email }}</div>
         </div>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
@@ -75,6 +101,33 @@
     </div>
 
     <main class="p-4 sm:p-6 lg:p-8">
+        @if ($hasTasksAccess)
+            <div id="offline-status-banner" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs shadow-xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span data-status-dot class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span data-status-title class="font-bold text-stone-900">Online · Siap Mode Offline</span>
+                            <span data-pending-badge class="hidden rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-950"></span>
+                        </div>
+                        <p data-status-subtitle class="text-stone-600 mt-0.5">
+                            Data tersinkron dengan database. Aktifkan Mode Offline jika berada di lokasi susah sinyal.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    <button type="button" data-sync-now-btn class="hidden rounded-lg bg-orange-600 hover:bg-orange-700 text-white px-3 py-1.5 text-xs font-semibold shadow-xs transition">
+                        Sinkronkan Sekarang
+                    </button>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-semibold text-stone-700">
+                        <input type="checkbox" data-offline-toggle class="w-3.5 h-3.5 rounded text-orange-600 focus:ring-orange-500">
+                        <span>Mode Offline</span>
+                    </label>
+                </div>
+            </div>
+            <div id="offline-toast-container"></div>
+        @endif
+
         {{-- Flash Alerts --}}
         @if (session('success'))
             <div class="mb-5 flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800 shadow-xs">

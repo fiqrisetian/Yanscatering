@@ -15,11 +15,17 @@ class WeddingDivisionAssignment extends Model
 
     protected $fillable = [
         'wedding_event_id',
+        'user_id',
         'name',
         'leader_name',
         'leader_phone',
         'responsibilities',
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function weddingEvent(): BelongsTo
     {
@@ -29,5 +35,10 @@ class WeddingDivisionAssignment extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(WeddingTask::class, 'division_assignment_id');
+    }
+
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(WeddingInventoryItem::class, 'division_assignment_id');
     }
 }

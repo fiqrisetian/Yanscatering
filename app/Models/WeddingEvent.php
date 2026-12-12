@@ -23,7 +23,7 @@ class WeddingEvent extends Model
         ['title' => 'Periksa menu, perlengkapan, dan kesiapan tim', 'days_before' => 1],
     ];
 
-    protected $fillable = ['order_id', 'bride_name', 'groom_name'];
+    protected $fillable = ['order_id', 'bride_name', 'groom_name', 'loading_schedule'];
 
     public function order(): BelongsTo
     {
@@ -38,6 +38,11 @@ class WeddingEvent extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(WeddingTask::class);
+    }
+
+    public function inventoryItems(): HasMany
+    {
+        return $this->hasMany(WeddingInventoryItem::class);
     }
 
     public function createInitialPreparationTasks(Order $order): void

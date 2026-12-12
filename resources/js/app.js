@@ -1,1 +1,1 @@
-//
+import './offline-tasks';

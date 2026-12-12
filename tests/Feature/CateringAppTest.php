@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\LoginVerificationCode;
 use App\Models\Customer;
 use App\Models\Menu;
 use App\Models\Order;
@@ -12,7 +13,10 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as SocialiteUser;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
@@ -35,6 +39,7 @@ class CateringAppTest extends TestCase
 
     public function test_admin_can_log_in_with_username_style_email(): void
     {
+        Mail::fake();
         $user = User::factory()->create([
             'email' => 'admin@yanscateringgroup',
             'password' => 'Test-only password 123!',
@@ -50,8 +55,108 @@ class CateringAppTest extends TestCase
             'password' => 'Test-only password 123!',
         ]);
 
-        $response->assertRedirect(route('dashboard'));
+        $response->assertRedirect(route('login.verify'));
+        $this->assertGuest();
+
+        $code = null;
+        Mail::assertSent(LoginVerificationCode::class, function (LoginVerificationCode $mail) use (&$code, $user) {
+            $code = $mail->code;
+
+            return $mail->hasTo($user->email);
+        });
+
+        $this->post(route('login.verify.store'), ['code' => $code])
+            ->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_verification_rejects_wrong_code(): void
+    {
+        $user = User::factory()->create();
+
+        $this->withSession([
+            'login_verification' => [
+                'user_id' => $user->id,
+                'code_hash' => Hash::make('123456'),
+                'expires_at' => now()->addMinutes(10)->timestamp,
+                'sent_at' => now()->timestamp,
+                'remember' => false,
+                'attempts' => 0,
+            ],
+        ])->post(route('login.verify.store'), ['code' => '654321'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('code');
+
+        $this->assertGuest();
+    }
+
+    public function test_existing_user_can_link_and_log_in_with_google(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create([
+            'email' => 'admin@yanscateringgroup',
+        ]);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'google-user-123',
+            'email' => 'admin@yanscateringgroup',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('auth.redirect'))
+            ->assertRedirect('https://socialite.fake/google/authorize');
+
+        $response = $this->get(route('auth.callback'));
+
+        $response->assertRedirect(route('login.verify'));
+        $this->assertGuest();
+
+        $code = null;
+        Mail::assertSent(LoginVerificationCode::class, function (LoginVerificationCode $mail) use (&$code, $user) {
+            $code = $mail->code;
+
+            return $mail->hasTo($user->email);
+        });
+
+        $this->post(route('login.verify.store'), ['code' => $code])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('google-user-123', $user->fresh()->google_id);
+    }
+
+    public function test_google_login_rejects_unknown_account(): void
+    {
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'unknown-google-user',
+            'email' => 'unknown@example.com',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('auth.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_google_login_rejects_inactive_user(): void
+    {
+        $user = User::factory()->inactive()->create([
+            'email' => 'inactive@example.com',
+        ]);
+
+        Socialite::fake('google', SocialiteUser::fake([
+            'id' => 'inactive-google-user',
+            'email' => 'inactive@example.com',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('auth.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertNull($user->fresh()->google_id);
     }
 
     public function test_public_inquiry_endpoint_is_no_longer_available(): void
